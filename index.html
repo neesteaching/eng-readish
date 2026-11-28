@@ -176,7 +176,7 @@
     #hlPalette .hl-palette-label { font-family: 'Montserrat', sans-serif; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--primary-deep); margin-right: 2px; }
     .hl-swatch { width: 22px; height: 22px; border: 1px solid rgba(0, 0, 0, 0.35); border-radius: 2px; padding: 0; cursor: pointer; flex: none; }
     .hl-swatch:hover { outline: 2px solid var(--primary-deep); outline-offset: 1px; }
-    .pager-bar { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 10px 12px; background: var(--lavender); border: 1px solid var(--lavender-line); border-radius: 2px; }
+    .pager-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; padding: 10px 12px; background: var(--lavender); border: 1px solid var(--lavender-line); border-radius: 2px; }
     .pane {
         border: 1px solid var(--lavender-line); border-radius: 3px; background: #fff;
         padding: 18px 20px; font-family: Arial, Helvetica, sans-serif; font-size: calc(16px * var(--pane-zoom, 1)); line-height: 1.65; color: var(--ink);
@@ -302,16 +302,16 @@
                 <button class="btn btn-success" id="btnSubmit">Submit Test</button>
             </div>
         </div>
-        <div class="split-view" id="splitView">
-            <div class="pane" id="passagePane"></div>
-            <div class="pane" id="questionsPane"></div>
-        </div>
         <div class="pager-bar">
             <button type="button" class="btn btn-secondary" id="btnPrevSection">← Previous</button>
             <span class="flex-spacer"></span>
             <button type="button" class="btn btn-sm btn-secondary" id="btnClearHl">Clear Highlights</button>
             <button type="button" class="btn" id="btnNextSection">Next →</button>
             <button type="button" class="btn btn-success" id="btnPagerSubmit" style="display:none;">Submit Test</button>
+        </div>
+        <div class="split-view" id="splitView">
+            <div class="pane" id="passagePane"></div>
+            <div class="pane" id="questionsPane"></div>
         </div>
         <div class="qnav-strip" id="qnavStrip" aria-label="Question navigator"></div>
         <p class="text-sm text-muted mt-12">Your answers save automatically on this device. Stay on this page during the test — leaving the page is recorded.</p>
@@ -596,6 +596,7 @@ const TEST_BANK = {
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 let ATTEMPT_KEY = null;   // localStorage key of the active attempt
 let ACTIVE_TEST = null;   // TEST_BANK entry of the active attempt
+let ACTIVE_PAGES = null;  // per-text pages derived from ACTIVE_TEST
 
 function slugify(s) { return (s || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'student'; }
 function attemptKey(code, name) { return PLATFORM_PREFIX + '::' + code + '::' + slugify(name); }
@@ -607,11 +608,29 @@ function getDefaultState(code) {
     const test = getTest(code || '');
     return {
         name: '', testCode: code || '', testTitle: test ? test.title : '',
-        phase: 'testing', startedAt: null, section: 1,
+        phase: 'testing', startedAt: null, page: 1, pv: 2,
         answers: {}, hl: {}, zoom: 100, exitCount: 0, awayMs: 0, isAway: false, awayStart: null,
         timeUsedSec: 0, autoSubmitted: false, submittedAt: null,
         emailSent: false
     };
+}
+// Attempts saved by the old 3-page (one page per section) version
+// carry a `section` field and no `page`. Move such an attempt to the
+// first page of its old section. Its highlight snapshots were whole
+// sections, so they cannot map onto per-text pages and are dropped —
+// the saved answers (keyed by question number) are kept untouched.
+function migrateState(parsed) {
+    if (!parsed || typeof parsed !== 'object') return false;
+    let changed = false;
+    if (!('page' in parsed)) {
+        const sec = Math.min(3, Math.max(1, parseInt(parsed.section, 10) || 1));
+        parsed.page = sec === 1 ? 1 : (sec === 2 ? 4 : 6);
+        parsed.hl = {};
+        changed = true;
+    }
+    if (parsed.pv !== 2) { parsed.pv = 2; changed = true; }
+    if ('section' in parsed) { delete parsed.section; changed = true; }
+    return changed;
 }
 function loadState() {
     if (!ATTEMPT_KEY) return getDefaultState('');
@@ -619,8 +638,12 @@ function loadState() {
         const raw = localStorage.getItem(ATTEMPT_KEY);
         if (raw) {
             const parsed = JSON.parse(raw);
+            const migrated = migrateState(parsed);
             const def = getDefaultState(parsed.testCode || '');
             for (const k in def) if (!(k in parsed)) parsed[k] = def[k];
+            // Persist a migrated attempt once, so the stored copy
+            // matches the per-text pagination from then on.
+            if (migrated) { try { localStorage.setItem(ATTEMPT_KEY, JSON.stringify(parsed)); } catch (_) {} }
             return parsed;
         }
     } catch (_) { /* ignore */ }
@@ -808,12 +831,57 @@ function sendReport(state) {
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 //  TEST SCREEN
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-function renderSection(n, state) {
-    const sec = ACTIVE_TEST.sections[n - 1];
-    if (!sec) return;
+// Pages are per READING TEXT, not per section: each section's HTML
+// is split at its text boundaries so every page holds exactly one
+// passage text with exactly its own questions. (The bank's section
+// data itself is untouched — the report email and the Word download
+// still group by section.) Sections whose texts and question groups
+// pair up one-to-one split per text; a section with a single text
+// but several question groups stays on one page with all its groups.
+function buildPages(test) {
+    const pages = [];
+    test.sections.forEach(sec => {
+        const pTmp = document.createElement('div');
+        pTmp.innerHTML = sec.passage;
+        const qTmp = document.createElement('div');
+        qTmp.innerHTML = sec.questions;
+        const pBlocks = pTmp.querySelectorAll('.passage-block');
+        const qGroups = qTmp.querySelectorAll('.q-group');
+        const pLabel = `<span class="pane-label">Reading — Section ${sec.n}</span>`;
+        const qLabel = `<span class="pane-label">Questions — Section ${sec.n}</span>`;
+        function pushPage(passageHtml, questionsHtml) {
+            const qs = [];
+            const re = /data-q="(\d+)"/g;
+            let m;
+            while ((m = re.exec(questionsHtml)) !== null) qs.push(parseInt(m[1], 10));
+            pages.push({
+                section: sec.n,
+                from: qs.length ? Math.min(...qs) : 0,
+                to: qs.length ? Math.max(...qs) : 0,
+                passage: passageHtml,
+                questions: questionsHtml
+            });
+        }
+        if (pBlocks.length > 0 && pBlocks.length === qGroups.length) {
+            for (let i = 0; i < pBlocks.length; i++) {
+                pushPage(pLabel + pBlocks[i].outerHTML, qLabel + qGroups[i].outerHTML);
+            }
+        } else {
+            pushPage(sec.passage, sec.questions);
+        }
+    });
+    return pages;
+}
+function activePages() {
+    if (!ACTIVE_PAGES && ACTIVE_TEST) ACTIVE_PAGES = buildPages(ACTIVE_TEST);
+    return ACTIVE_PAGES || [];
+}
+function renderPage(n, state) {
+    const page = activePages()[n - 1];
+    if (!page) return;
     const saved = (state.hl || {})[n];
-    passagePane.innerHTML = saved ? saved.passage : sec.passage;
-    questionsPane.innerHTML = saved ? saved.questions : sec.questions;
+    passagePane.innerHTML = saved ? saved.passage : page.passage;
+    questionsPane.innerHTML = saved ? saved.questions : page.questions;
     passagePane.scrollTop = 0;
     questionsPane.scrollTop = 0;
     restoreInputs(state);
@@ -821,27 +889,29 @@ function renderSection(n, state) {
     updatePager(n);
 }
 // Highlights live in the panes' HTML — snapshot both panes into
-// the saved state so highlights survive page switches and resume.
+// the saved state (one slot per page) so highlights survive page
+// switches and resume.
 function captureHighlights(state) {
     if (!state.hl) state.hl = {};
-    state.hl[state.section || 1] = {
+    state.hl[state.page || 1] = {
         passage: passagePane.innerHTML,
         questions: questionsPane.innerHTML
     };
 }
 function updatePager(n) {
+    const last = activePages().length || 1;
     btnPrevSection.style.visibility = n <= 1 ? 'hidden' : '';
-    btnNextSection.style.display = n >= 3 ? 'none' : '';
-    btnPagerSubmit.style.display = n >= 3 ? '' : 'none';
+    btnNextSection.style.display = n >= last ? 'none' : '';
+    btnPagerSubmit.style.display = n >= last ? '' : 'none';
 }
-function switchSection(n) {
+function switchPage(n) {
     if (!ATTEMPT_KEY || !ACTIVE_TEST) return;
     const s = loadState();
     if (s.phase !== 'testing') return;
     captureHighlights(s);
-    s.section = n;
+    s.page = Math.min(activePages().length || 1, Math.max(1, n));
     saveState(s);
-    renderSection(n, s);
+    renderPage(s.page, s);
 }
 function restoreInputs(state) {
     questionsPane.querySelectorAll('[data-q]').forEach(el => {
@@ -864,7 +934,8 @@ function updateCounts(state) {
 // has an answer; clicking a cell jumps to that question.
 function renderQNav(state) {
     if (!ACTIVE_TEST || !qnavStrip) return;
-    const [curFrom, curTo] = sectionRange(state.section || 1);
+    const cur = activePages()[(state.page || 1) - 1];
+    const curFrom = cur ? cur.from : 0, curTo = cur ? cur.to : 0;
     let html = '';
     for (let q = 1; q <= ACTIVE_TEST.totalQuestions; q++) {
         const answered = (((state.answers || {})[q] || '').toString().trim() !== '');
@@ -877,11 +948,10 @@ function gotoQuestion(q) {
     const s = loadState();
     if (!s || s.phase !== 'testing' || !ACTIVE_TEST) return;
     let target = 1;
-    [1, 2, 3].forEach(sn => {
-        const [from, to] = sectionRange(sn);
-        if (q >= from && q <= to) target = sn;
+    activePages().forEach((p, i) => {
+        if (q >= p.from && q <= p.to) target = i + 1;
     });
-    if (target !== (s.section || 1)) switchSection(target);
+    if (target !== (s.page || 1)) switchPage(target);
     const el = questionsPane.querySelector(`[data-q="${q}"]`);
     if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' });
 }
@@ -907,6 +977,7 @@ function startTimer(state) {
 function enterTest(state) {
     ACTIVE_TEST = getTest(state.testCode);
     if (!ACTIVE_TEST) { goToHome(); return; }
+    ACTIVE_PAGES = buildPages(ACTIVE_TEST);
     testTitleBar.textContent = ACTIVE_TEST.title;
     testStudentLine.textContent = `${state.name} · Code ${state.testCode}`;
     codeBadge.textContent = state.testCode;
@@ -914,7 +985,7 @@ function enterTest(state) {
     exitCountEl.textContent = state.exitCount || 0;
     applyZoom(state);
     showPhase('phase-test');
-    renderSection(state.section || 1, state);
+    renderPage(state.page || 1, state);
     if (ACTIVE_TEST.durationMin * 60 - (Date.now() - state.startedAt) / 1000 <= 0) {
         submitTest(true);
         return;
@@ -971,6 +1042,7 @@ function goToHome() {
     stopTimer();
     ATTEMPT_KEY = null;
     ACTIVE_TEST = null;
+    ACTIVE_PAGES = null;
     codeBadge.style.display = 'none';
     showPhase('phase-input');
     renderAttempts();
@@ -1087,11 +1159,11 @@ btnResend.addEventListener('click', () => {
 btnDownloadWord.addEventListener('click', downloadAnswersDocx);
 btnPrevSection.addEventListener('click', () => {
     const s = loadState();
-    switchSection(Math.max(1, (s.section || 1) - 1));
+    switchPage(Math.max(1, (s.page || 1) - 1));
 });
 btnNextSection.addEventListener('click', () => {
     const s = loadState();
-    switchSection(Math.min(3, (s.section || 1) + 1));
+    switchPage(Math.min(activePages().length || 1, (s.page || 1) + 1));
 });
 btnPagerSubmit.addEventListener('click', () => btnSubmit.click());
 btnClearHl.addEventListener('click', clearHighlights);
