@@ -1,0 +1,1369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex, nofollow" />
+<title>IELTS Reading Test</title>
+
+<!-- EmailJS (sends finished reports to the teacher) -->
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+
+<!-- docx (students download their own answers as a Word file) -->
+<script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
+
+<!-- Typography: Montserrat for interface, Arial for passage/question text, IBM Plex Mono for timer/codes -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+
+<style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+        --ink: #333333;
+        --primary: #8273da;
+        --primary-dark: #6f61c6;
+        --primary-hover: #9487df;
+        --primary-deep: #272727;
+        --lavender: #f5f3fe;
+        --lavender-line: #ddd5f6;
+        --input-line: #cccccc;
+        --muted: #767676;
+        --danger: #a01e2e;
+        --success: #1e7a46;
+    }
+    body {
+        font-family: 'Montserrat', 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+        background: #ffffff;
+        color: var(--ink);
+        min-height: 100vh;
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+        padding: 28px 20px;
+    }
+    /* Reading app: text selection and copy-paste are allowed everywhere. */
+    input, select { user-select: text; }
+    #passagePane, #questionsPane { user-select: text; }
+    #app {
+        max-width: 1440px;
+        width: 100%;
+        background: #ffffff;
+        border: 1px solid #e3e3e3;
+        border-radius: 4px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        padding: 32px 36px 36px;
+        position: relative;
+    }
+    @media (max-width: 700px) { #app { padding: 22px 16px 28px; } }
+
+    .app-header {
+        display: flex; justify-content: space-between; align-items: center;
+        flex-wrap: wrap; gap: 12px; margin-bottom: 22px; padding-bottom: 14px;
+        border-bottom: 1px solid var(--lavender-line);
+    }
+    .app-header h1 { font-family: 'Montserrat', sans-serif; font-size: 18px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px; background: #272727; color: #ffffff; padding: 8px 14px; border-radius: 2px; }
+    .app-header .header-right { display: flex; align-items: center; gap: 8px; }
+    .badge {
+        background: var(--lavender); color: #5a4fc0; border: 1px solid var(--lavender-line);
+        font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.1px;
+        padding: 5px 10px; border-radius: 2px;
+    }
+    .badge-code { background: var(--primary-deep); color: #fff; border-color: var(--primary-deep); font-family: 'IBM Plex Mono', ui-monospace, monospace; letter-spacing: 1px; }
+
+    .phase { display: none; animation: fadeUp .3s ease; }
+    .phase.active { display: block; }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+    .timer-box {
+        background: #272727; color: #fff; border: 1px solid #1a1a1a; border-radius: 4px;
+        padding: 8px 16px; display: inline-flex; align-items: center; gap: 10px;
+        font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: 1px;
+    }
+    .timer-box .label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1.6px; opacity: .65; }
+    .timer-box.warning { background: var(--danger); border-color: #6e1420; }
+    #timeDisplay { font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace; font-weight: 600; }
+
+    .msg { padding: 12px 16px; border-radius: 2px; font-size: 14px; margin-bottom: 16px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border: 1px solid; }
+    .msg-info { background: #f1edfd; color: #3f3480; border-color: #d5c9f5; }
+    .msg-success { background: #e9f6ee; color: #14532d; border-color: #bfe3cd; }
+    .msg-error { background: #fdeeee; color: #8a1f2b; border-color: #f0c0c6; display: none; }
+
+    .btn {
+        background: var(--primary); color: #fff; border: 1px solid var(--primary-dark); padding: 12px 26px; border-radius: 2px;
+        font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; cursor: pointer; font-family: inherit;
+        display: inline-flex; align-items: center; gap: 8px;
+    }
+    .btn:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-secondary { background: #3f3f3f; color: #fff; border-color: #2b2b2b; }
+    .btn-secondary:hover:not(:disabled) { background: var(--primary); border-color: var(--primary-dark); }
+    .btn-success { background: var(--success); border-color: #155e37; }
+    .btn-success:hover:not(:disabled) { background: #186a3c; }
+    .btn-danger { background: var(--danger); border-color: #7c1622; }
+    .btn-danger:hover:not(:disabled) { background: #8a1a28; }
+    .btn-sm { padding: 7px 14px; font-size: 12px; }
+    .btn-link { background: none; border: none; color: var(--danger); font-family: inherit; font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; cursor: pointer; padding: 7px 6px; }
+    .btn-link:hover { text-decoration: underline; }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: #272727; }
+    .form-group input {
+        padding: 11px 14px; border: 1.5px solid var(--input-line); border-radius: 2px; font-size: 15px;
+        font-family: inherit; background: #fff; color: var(--ink);
+    }
+    .form-group input:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 0 3px rgba(130, 115, 218, 0.16); }
+    .form-group input.code-input { text-transform: uppercase; font-family: 'IBM Plex Mono', ui-monospace, monospace; letter-spacing: 2px; font-weight: 700; }
+
+    .flex-center { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+    .text-sm { font-size: 14px; color: var(--muted); }
+    .text-muted { color: var(--muted); }
+    .mt-12 { margin-top: 12px; } .mt-20 { margin-top: 20px; }
+    .mb-12 { margin-bottom: 12px; }
+
+    .stats-badge { display: inline-flex; align-items: center; gap: 6px; background: var(--lavender); border: 1px solid var(--lavender-line); padding: 5px 10px; border-radius: 2px; font-size: 12.5px; color: var(--primary-dark); font-weight: 500; }
+    .stats-badge .num { color: var(--danger); font-weight: 700; font-variant-numeric: tabular-nums; }
+    .stats-badge .num-dark { color: var(--primary-deep); font-weight: 700; font-variant-numeric: tabular-nums; }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px,1fr)); gap: 10px; margin: 16px 0 22px; }
+    .stat-card { background: #fff; border: 1px solid var(--lavender-line); border-radius: 4px; padding: 12px 14px; }
+    .stat-card .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; font-weight: 600; }
+    .stat-card .stat-value { font-size: 19px; font-weight: 700; color: var(--primary-deep); font-variant-numeric: tabular-nums; }
+
+    .attempts-wrap { max-width: 640px; margin: 24px auto 0; text-align: left; }
+    .attempts-wrap h3 { font-size: 14px; color: var(--primary-deep); margin-bottom: 10px; text-transform: uppercase; letter-spacing: 1px; }
+    .attempt-item {
+        display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+        background: #faf8ff; border: 1px solid var(--lavender-line); border-radius: 4px;
+        padding: 11px 14px; margin-bottom: 8px;
+    }
+    .attempt-item .who { font-weight: 650; color: var(--primary-deep); font-size: 14px; }
+    .attempt-item .meta { font-size: 13px; color: var(--muted); }
+    .attempt-item .spacer { flex: 1; }
+    .status-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+    .status-progress { background: #c07f13; }
+    .status-done { background: var(--success); }
+
+    /* ─── Test screen ─── */
+    .test-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+    .toolbar-title { font-size: 16px; font-weight: 750; color: var(--primary-deep); }
+    .toolbar-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    .toolbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .section-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    .tab-btn {
+        background: #fff; color: #272727; border: 1.5px solid #272727; border-radius: 2px;
+        padding: 10px 18px; font-family: inherit; font-size: 13px; font-weight: 700;
+        text-transform: uppercase; letter-spacing: 0.8px; cursor: pointer;
+        display: inline-flex; align-items: center; gap: 8px;
+    }
+    .tab-btn:hover { background: var(--lavender); }
+    .tab-btn.active { background: var(--primary-deep); color: #fff; }
+    .tab-btn .tab-count { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; font-weight: 600; opacity: .75; letter-spacing: 0; }
+
+    .split-view { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+    .tabs-spacer { flex: 1; }
+    mark.hl { background: #ffe066; color: inherit; padding: 0 1px; border-radius: 1px; }
+    #hlFloatBtn { position: fixed; z-index: 1000; background: var(--primary-deep); color: #fff; border: none; border-radius: 2px; padding: 6px 14px; font-family: 'Montserrat', sans-serif; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); }
+    .pager-bar { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 10px 12px; background: var(--lavender); border: 1px solid var(--lavender-line); border-radius: 2px; }
+    .pager-label { font-family: 'Montserrat', sans-serif; font-weight: 700; font-size: 13px; color: var(--primary-deep); text-transform: uppercase; letter-spacing: 0.8px; }
+    .pane {
+        border: 1px solid var(--lavender-line); border-radius: 3px; background: #fff;
+        padding: 18px 20px; font-family: Arial, Helvetica, sans-serif; font-size: 16px; line-height: 1.65; color: var(--ink);
+    }
+    @media (min-width: 901px) { .pane { max-height: calc(100vh - 235px); overflow-y: auto; } }
+    @media (max-width: 900px) { .split-view { grid-template-columns: 1fr; } }
+    .pane-label { display: inline-block; background: var(--primary); color: #fff; font-family: 'Montserrat', sans-serif; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.2px; padding: 3px 9px; border-radius: 2px; margin-bottom: 12px; }
+
+    .passage-block { margin-bottom: 26px; }
+    .passage-block:last-child { margin-bottom: 4px; }
+    .passage-block h3 { font-size: 17px; font-weight: 700; color: var(--primary-deep); margin-bottom: 8px; }
+    .passage-block h4 { font-size: 16px; font-weight: 700; color: var(--ink); margin: 14px 0 4px; }
+    .passage-block p { margin-bottom: 10px; }
+    .passage-block ul { margin: 4px 0 10px 20px; }
+    .passage-block li { margin-bottom: 3px; }
+    .para-letter { display: inline-block; background: var(--primary-deep); color: #fff; font-family: 'Montserrat', sans-serif; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 2px; margin-right: 8px; vertical-align: 2px; }
+
+    .q-group { margin-bottom: 30px; }
+    .q-group:last-child { margin-bottom: 4px; }
+    .q-group h4 { font-family: 'Montserrat', sans-serif; font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: var(--primary-deep); margin-bottom: 6px; }
+    .q-group .q-instr { margin-bottom: 8px; }
+    .q-group .q-instr strong { color: var(--primary-deep); }
+    .q-item { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px dashed #e7e2f5; }
+    .q-item:last-child { border-bottom: none; }
+    .q-num { font-family: 'Montserrat', sans-serif; font-weight: 800; color: var(--primary-dark); min-width: 26px; font-size: 15px; }
+    .q-text { flex: 1 1 260px; }
+    .q-line { padding: 7px 0; border-bottom: 1px dashed #e7e2f5; }
+    .q-line:last-child { border-bottom: none; }
+    .list-box { background: #faf8ff; border: 1px solid var(--lavender-line); border-radius: 3px; padding: 12px 16px; margin: 10px 0 6px; font-size: 15px; }
+    .list-box .list-title { font-weight: 700; color: var(--primary-deep); margin-bottom: 6px; }
+    .list-box ul { list-style: none; margin: 0; }
+    .list-box li { margin-bottom: 2px; }
+    .notes-box { background: #faf8ff; border: 1px solid var(--lavender-line); border-radius: 3px; padding: 14px 18px; margin-top: 10px; }
+    .notes-box .notes-title { font-weight: 700; color: var(--primary-deep); margin-bottom: 8px; }
+    .notes-box .notes-sub { font-weight: 700; margin: 12px 0 4px; }
+    .notes-box ul { margin: 0 0 4px 18px; }
+    .notes-box li { margin-bottom: 7px; }
+
+    .ans-select {
+        padding: 7px 10px; border: 1.5px solid var(--input-line); border-radius: 2px; background: #fff;
+        font-family: Arial, Helvetica, sans-serif; font-size: 15px; color: var(--ink); min-width: 86px;
+    }
+    .ans-select:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 0 3px rgba(130, 115, 218, 0.16); }
+    .ans-text {
+        border: none; border-bottom: 2px solid #b9b2d9; background: #fbf9ff; border-radius: 2px 2px 0 0;
+        padding: 2px 8px; width: 200px; max-width: 70vw; font-family: Arial, Helvetica, sans-serif; font-size: 15.5px; color: var(--ink);
+    }
+    .ans-text:focus { border-bottom-color: var(--primary); outline: none; background: #f5f2ff; }
+
+    .opt-group { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+    .opt-btn {
+        background: #fff; color: #272727; border: 1.5px solid #3f3f3f; border-radius: 2px;
+        padding: 7px 14px; font-family: 'Montserrat', sans-serif; font-size: 12.5px; font-weight: 700;
+        text-transform: uppercase; letter-spacing: 0.6px; cursor: pointer;
+    }
+    .opt-btn:hover { border-color: var(--primary); color: var(--primary-dark); }
+    .opt-btn.selected { background: var(--primary); border-color: var(--primary-dark); color: #fff; }
+    .opt-stack { display: flex; flex-direction: column; align-items: stretch; width: 100%; margin-top: 6px; }
+    .opt-wide { text-align: left; text-transform: none; font-family: Arial, Helvetica, sans-serif; font-weight: 400; font-size: 15px; letter-spacing: 0; padding: 9px 12px; }
+
+    /* ─── Results ─── */
+
+    #creditFooter { text-align: center; font-size: 13px; color: #8a829e; margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--lavender-line); }
+
+    @media (max-width: 480px) {
+        .timer-box { font-size: 19px; padding: 7px 12px; }
+        .btn { padding: 11px 20px; }
+        .tab-btn { flex: 1 1 auto; justify-content: center; }
+    }
+</style>
+</head>
+<body>
+
+<div id="app">
+    <header class="app-header">
+        <h1 id="mainTitle">IELTS Reading Test</h1>
+        <div class="header-right">
+            <span class="badge badge-code" id="codeBadge" style="display:none;"></span>
+            <span class="badge" id="phaseBadge">Ready</span>
+        </div>
+    </header>
+
+    <!-- ENTRY -->
+    <div id="phase-input" class="phase active" style="max-width:460px; margin:0 auto; text-align:center;">
+        <div class="msg msg-error" id="codeError"></div>
+        <div style="text-align:left;">
+            <div class="form-group" style="margin-bottom:14px;">
+                <label for="studentName">Your Full Name</label>
+                <input type="text" id="studentName" autocomplete="off" />
+            </div>
+            <div class="form-group" style="margin-bottom:14px;">
+                <label for="assignCode">Assignment Code</label>
+                <input type="text" id="assignCode" class="code-input" autocomplete="off" />
+            </div>
+            <div class="form-group" style="margin-bottom:18px;">
+                <label for="classPassword">Class Password</label>
+                <input type="password" id="classPassword" placeholder="Given by your teacher" autocomplete="off" />
+            </div>
+        </div>
+        <button class="btn" id="btnStart">Start / Resume Test</button>
+        <p class="text-sm text-muted mt-12" style="text-align:center;" id="timingSummary"></p>
+        <div class="attempts-wrap" id="attemptsWrap" style="display:none;">
+            <h3>Continue on this device</h3>
+            <div id="attemptsList"></div>
+        </div>
+    </div>
+
+    <!-- TEST -->
+    <div id="phase-test" class="phase">
+        <div class="test-toolbar">
+            <div>
+                <div class="toolbar-title" id="testTitleBar">—</div>
+                <div class="toolbar-sub" id="testStudentLine">—</div>
+            </div>
+            <div class="toolbar-right">
+                <span class="stats-badge">Answered: <span class="num-dark" id="answeredCount">0 / 40</span></span>
+                <span class="stats-badge">Page exits: <span class="num" id="exitCount">0</span></span>
+                <div class="timer-box" id="timerBox"><span class="label">Time Left</span><span id="timeDisplay">60:00</span></div>
+                <button class="btn btn-success" id="btnSubmit">Submit Test</button>
+            </div>
+        </div>
+        <div class="section-tabs" id="sectionTabs">
+            <button type="button" class="tab-btn active" data-section="1">Section 1 <span class="tab-count" id="tabCount1">0/14</span></button>
+            <button type="button" class="tab-btn" data-section="2">Section 2 <span class="tab-count" id="tabCount2">0/13</span></button>
+            <button type="button" class="tab-btn" data-section="3">Section 3 <span class="tab-count" id="tabCount3">0/13</span></button>
+            <span class="tabs-spacer"></span>
+            <button type="button" class="btn btn-sm btn-secondary" id="btnClearHl">Clear Highlights</button>
+        </div>
+        <div class="split-view">
+            <div class="pane" id="passagePane"></div>
+            <div class="pane" id="questionsPane"></div>
+        </div>
+        <div class="pager-bar">
+            <button type="button" class="btn btn-secondary" id="btnPrevSection">← Previous</button>
+            <span class="pager-label" id="pagerLabel">Section 1 of 3</span>
+            <span class="tabs-spacer"></span>
+            <button type="button" class="btn" id="btnNextSection">Next →</button>
+            <button type="button" class="btn btn-success" id="btnPagerSubmit" style="display:none;">Submit Test</button>
+        </div>
+        <p class="text-sm text-muted mt-12">Your answers save automatically on this device. Stay on this page during the test — leaving the page is recorded.</p>
+    </div>
+
+    <!-- COMPLETION -->
+    <div id="phase-results" class="phase">
+        <div class="msg msg-success" id="resultHeadline">Test completed — your answers have been sent to your teacher.</div>
+        <div class="stats-grid">
+            <div class="stat-card"><div class="stat-label">Student</div><div class="stat-value" id="resName" style="font-size:16px;">—</div></div>
+            <div class="stat-card"><div class="stat-label">Test</div><div class="stat-value" id="resTest" style="font-size:16px;">—</div></div>
+            <div class="stat-card"><div class="stat-label">Answered</div><div class="stat-value" id="resAnswered">—</div></div>
+            <div class="stat-card"><div class="stat-label">Time Used</div><div class="stat-value" id="resTime" style="font-size:16px;">—</div></div>
+            <div class="stat-card"><div class="stat-label">Page Exits</div><div class="stat-value" id="resExits">0</div></div>
+        </div>
+        <p class="text-sm" id="emailStatusLine">Your answers are being sent to your teacher…</p>
+        <div class="flex-center mt-12" id="resendWrap" style="display:none;">
+            <button class="btn btn-secondary" id="btnResend">Resend Report</button>
+        </div>
+        <div class="flex-center mt-20">
+            <button class="btn" id="btnDownloadWord">Download My Answers (Word)</button>
+        </div>
+        <div class="flex-center mt-12">
+            <button class="btn btn-secondary" id="btnHome">Back to Home</button>
+            <button class="btn btn-danger" id="btnRetake">Retake This Test</button>
+        </div>
+    </div>
+
+    <button id="hlFloatBtn" type="button" style="display:none;">Highlight</button>
+
+    <div id="creditFooter">IELTS Reading Test Platform — classroom use only</div>
+</div>
+
+<script>
+'use strict';
+
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  CONFIGURATION
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+const SITE_PASSWORD = 'neeclasswriting-2026';
+
+const EMAILJS_CONFIG = {
+    publicKey: 'FvCkbK4iKPbv3lKyO',
+    serviceID: 'ieltstask2',
+    templateID: 'template_iwdvq8k',
+    toEmail: 'thuydt.lacabine@gmail.com'
+};
+
+const PLATFORM_PREFIX = 'ielts_reading_v1';
+const INDEX_KEY = PLATFORM_PREFIX + '::attempts';
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  TEST BANK — one entry per test. The KEY is the assignment
+//  code students type (e.g. "C17-T1").
+//  There is NO answer key in this file and no marking:
+//  students' raw answers are emailed to the teacher as-is.
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+const TEST_BANK = {
+    "C17-T1": {
+        title: "Cambridge IELTS 17 — General Training Reading Test 1",
+        durationMin: 60,
+        totalQuestions: 40,
+        sections: [
+            {
+                n: 1, total: 14,
+                passage: `
+                <span class="pane-label">Reading — Section 1</span>
+                <div class="passage-block">
+                    <h3>Arriving in Singapore by plane</h3>
+                    <h4>Baggage claim</h4>
+                    <p>You can refer to the flight information television screens on Level Two for the allocation of your baggage claim belt. Free trolleys are available near all baggage claim belts and our friendly porters are at your service on request. Should you require their assistance with carrying luggage, please ask at the Information Desk. You can proceed to the Lost and Found Counter for advice if you cannot find your baggage or would like to report damaged baggage.</p>
+                    <h4>Customs clearance</h4>
+                    <p>Please use the Green Channel for your baggage clearance if you do not have controlled or prohibited items to declare, or have not exceeded your Duty-Free Concession. Please use the Red Channel if you have items to declare or are in doubt.</p>
+                    <h4>Hotel reservations</h4>
+                    <p>You can make these at the Hotel Reservation Counter with a S$10.00 per reservation deposit, deductible from your hotel bill at the end of your stay. These counters do not handle the transit hotels. For these, go to the Reception Desk on Level Three.</p>
+                </div>
+                <div class="passage-block">
+                    <h3>Singapore Airport</h3>
+                    <h4>Goods and Services Tax (GST) relief</h4>
+                    <p>A 3% Goods and Services Tax (GST) is levied on the sale of all goods imported into Singapore. If you are a visitor, returning citizen or permanent resident of Singapore, you may be granted GST relief under certain conditions.</p>
+                    <h4>Tax-free shopping</h4>
+                    <p>As a tourist or visitor, you can apply for a refund at Customs of the 3% GST on goods purchased during your stay in Singapore, provided you:</p>
+                    <ul>
+                        <li>shop at stores with the 'Tax Free Shopping' logo</li>
+                        <li>spend a minimum amount of S$300 in total</li>
+                        <li>obtain a Global Refund Cheque from the place of purchase.</li>
+                    </ul>
+                    <p>When collecting your refund you have several choices – cash, bank cheque, or Changi Airport Shopping Voucher, which comes with an additional 10% in value.</p>
+                    <p>Please note that a handling fee will be deducted from the GST amount for the refund service.</p>
+                </div>
+                <div class="passage-block">
+                    <h3>Singapore Guide</h3>
+                    <h4>A walk around the Orchard Road district</h4>
+                    <p>The route begins just opposite the Orchard MRT station at the Singapore Marriott Hotel. This eye-catching landmark has a distinctive Chinese-styled green roof and red pillars.</p>
+                    <p>In 1958 a former lace-pedlar, C. K. Tang, foresaw that the area could become a bustling shopping centre, since residents in the neighbouring Tanglin district had to pass en route to work at the commercial centre, Raffles Place. So with roof tiles brought in from his hometown in the Swatow province of China, Tang built a department store on what was then a cheap, isolated plot of land. The plot faced a cemetery, which is considered a bad omen in Chinese culture. His foresight paid off. Today, Tangs is one of Singapore's most prominent and recognised home-grown department stores, proudly showcasing local fashion and household products. Even when the original building was torn down in 1982 to give way to the present superstore and skyscraper hotel, it retained its unique Chinese architecture.</p>
+                    <p>From the foyer at Tangs, turn left to Lucky Plaza. One of the oldest along Orchard Road, this mall is a perennial favourite with shoppers. Be amazed by the staggering array of cosmetics, jewellery, leather goods and hi-fi equipment. Prices, though, are not always fixed, so bring along a good set of bargaining skills.</p>
+                    <p>Coming out of Lucky Plaza, continue along Orchard Road and enter the Paragon Shopping Centre. Apart from a wide range of shops and restaurants, there is also a Singapore Airlines Service Centre to facilitate bookings and offer information to tourists. Also available are a number of computer terminals for self-booking. Check out the life-sized sculptures by a well-known Taiwanese sculptor, Sun Yu-li, outside the shopping centre. These were inspired by depictions of life in rock paintings dating back 20,000 years ago in Inner Mongolia.</p>
+                </div>`,
+                questions: `
+                <span class="pane-label">Questions — Section 1</span>
+                <div class="q-group">
+                    <h4>Questions 1–5</h4>
+                    <p class="q-instr"><strong>Which places would you go to in the following situations?</strong></p>
+                    <p class="q-instr">Match each statement with the correct place, <strong>A–H</strong>.</p>
+                    <div class="q-item"><span class="q-num">1</span><span class="q-text">You find after your flight that your suitcase has split.</span><select class="ans-select" data-q="1" aria-label="Question 1"><option value="">—</option><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E</option><option value="F">F</option><option value="G">G</option><option value="H">H</option></select></div>
+                    <div class="q-item"><span class="q-num">2</span><span class="q-text">You want to reserve a room at a transit hotel.</span><select class="ans-select" data-q="2" aria-label="Question 2"><option value="">—</option><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E</option><option value="F">F</option><option value="G">G</option><option value="H">H</option></select></div>
+                    <div class="q-item"><span class="q-num">3</span><span class="q-text">You are not sure if you have bought too much in the duty-free shop.</span><select class="ans-select" data-q="3" aria-label="Question 3"><option value="">—</option><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E</option><option value="F">F</option><option value="G">G</option><option value="H">H</option></select></div>
+                    <div class="q-item"><span class="q-num">4</span><span class="q-text">You are not sure where to collect your luggage after your flight.</span><select class="ans-select" data-q="4" aria-label="Question 4"><option value="">—</option><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E</option><option value="F">F</option><option value="G">G</option><option value="H">H</option></select></div>
+                    <div class="q-item"><span class="q-num">5</span><span class="q-text">You need someone to help you with your suitcases.</span><select class="ans-select" data-q="5" aria-label="Question 5"><option value="">—</option><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E</option><option value="F">F</option><option value="G">G</option><option value="H">H</option></select></div>
+                    <div class="list-box">
+                        <div class="list-title">List of Places</div>
+                        <ul>
+                            <li><strong>A</strong> Information Desk</li>
+                            <li><strong>B</strong> Hotel Reservation Counter</li>
+                            <li><strong>C</strong> Lost and Found Counter</li>
+                            <li><strong>D</strong> Red Channel</li>
+                            <li><strong>E</strong> Green Channel</li>
+                            <li><strong>F</strong> Level Two</li>
+                            <li><strong>G</strong> Reception Desk</li>
+                            <li><strong>H</strong> Baggage Claim Belt</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="q-group">
+                    <h4>Questions 6–10</h4>
+                    <p class="q-instr"><strong>Do the following statements agree with the information given in the text?</strong></p>
+                    <p class="q-instr">Choose <strong>TRUE</strong> if the statement agrees with the information, <strong>FALSE</strong> if the statement contradicts the information, or <strong>NOT GIVEN</strong> if there is no information on this.</p>
+                    <div class="q-item"><span class="q-num">6</span><span class="q-text">Everyone is obliged to pay 3% tax on goods they bring into Singapore.</span><span class="opt-group" data-q="6"><button type="button" class="opt-btn" data-val="TRUE">True</button><button type="button" class="opt-btn" data-val="FALSE">False</button><button type="button" class="opt-btn" data-val="NOT GIVEN">Not Given</button></span></div>
+                    <div class="q-item"><span class="q-num">7</span><span class="q-text">You can only reclaim tax on purchases made in certain shops.</span><span class="opt-group" data-q="7"><button type="button" class="opt-btn" data-val="TRUE">True</button><button type="button" class="opt-btn" data-val="FALSE">False</button><button type="button" class="opt-btn" data-val="NOT GIVEN">Not Given</button></span></div>
+                    <div class="q-item"><span class="q-num">8</span><span class="q-text">If you have spent a total of S$150 on your purchases, you can get a tax refund.</span><span class="opt-group" data-q="8"><button type="button" class="opt-btn" data-val="TRUE">True</button><button type="button" class="opt-btn" data-val="FALSE">False</button><button type="button" class="opt-btn" data-val="NOT GIVEN">Not Given</button></span></div>
+                    <div class="q-item"><span class="q-num">9</span><span class="q-text">You have to reclaim your tax within a certain amount of time.</span><span class="opt-group" data-q="9"><button type="button" class="opt-btn" data-val="TRUE">True</button><button type="button" class="opt-btn" data-val="FALSE">False</button><button type="button" class="opt-btn" data-val="NOT GIVEN">Not Given</button></span></div>
+                    <div class="q-item"><span class="q-num">10</span><span class="q-text">You will be charged a certain amount for administration when you get the tax back.</span><span class="opt-group" data-q="10"><button type="button" class="opt-btn" data-val="TRUE">True</button><button type="button" class="opt-btn" data-val="FALSE">False</button><button type="button" class="opt-btn" data-val="NOT GIVEN">Not Given</button></span></div>
+                </div>
+                <div class="q-group">
+                    <h4>Questions 11–14</h4>
+                    <p class="q-instr"><strong>Complete the sentences below.</strong></p>
+                    <p class="q-instr">Choose <strong>NO MORE THAN THREE WORDS</strong> from the text for each answer.</p>
+                    <p class="q-line"><span class="q-num">11</span> The Singapore Marriott Hotel is described as an <input type="text" class="ans-text" data-q="11" aria-label="Question 11" autocomplete="off">.</p>
+                    <p class="q-line"><span class="q-num">12</span> The land that Tang bought was located opposite a <input type="text" class="ans-text" data-q="12" aria-label="Question 12" autocomplete="off">.</p>
+                    <p class="q-line"><span class="q-num">13</span> The <input type="text" class="ans-text" data-q="13" aria-label="Question 13" autocomplete="off"> of the new Tang building is very similar to that of the original building.</p>
+                    <p class="q-line"><span class="q-num">14</span> Access to several <input type="text" class="ans-text" data-q="14" aria-label="Question 14" autocomplete="off"> at the Singapore Airlines Service Centre means that you don't need to wait for assistance.</p>
+                </div>`
+            },
+
+            {
+                n: 2, total: 13,
+                passage: `
+                <span class="pane-label">Reading — Section 2</span>
+                <div class="passage-block">
+                    <h3>Writing a personal CV that will attract employers</h3>
+                    <p>You are unique. No-one has the same behavioural make-up that you have. Likewise, everyone's career history is also unique. Why is it then that a great many CVs are mostly descriptions of past jobs or standard CV templates and give away very little about the individual behind the CV? It's almost as if the majority of job seekers are afraid to let their own personality shine through.</p>
+                    <p>Perhaps in a corporate world where everyone feels they have to have the same professional image – dress in dark, formal suits, for example – the same is subconsciously felt to be true for CV writing. But there's a difficulty here: you want your CV to stand out and yet at the same time are afraid of saying anything that might make you stand out? The problem with the above thinking is painfully clear. Your CV will be dull, and likely to be swiftly passed over by an employer. Surely it is much better to be brave? To define your personal brand, as marketers might say. This isn't about making unsupportable statements: it's about choosing words that describe the qualities that drive your success. In short, what makes you good at your job.</p>
+                    <p>Writing about oneself can sometimes be difficult. It involves the ability to see yourself from different people's viewpoints. Working with a professional CV writer is one way to achieve that and to present your character positively within a CV. Asking a colleague that you trust is also a good way to find out how others see your strengths.</p>
+                    <p>Try not to use classic recruitment clichés. Everyone says they have great 'communication' or 'organisational' skills. This gets ignored by recruiters. So, instead think carefully about who you are and what you bring and then try to describe yourself. In that way you give recruiters something original to engage with, something that grabs their attention.</p>
+                </div>
+                <div class="passage-block">
+                    <h3>The value of being organised at work</h3>
+                    <p>Being organised is one of the most effective skills a businessperson can acquire because when we're organised, we think more clearly. We're in tune with our targets and know how to reach them. Here are my top tips to bring order to your business life:</p>
+                    <h4>Organise your workspace</h4>
+                    <p>Don't underestimate time lost or stress caused from an inefficient working environment. To restore order:</p>
+                    <ul>
+                        <li><strong>Cut down documents and stationery to the bare essentials.</strong> Be ruthless and remove anything that doesn't directly serve a function in your day-to-day activity. One or two carefully selected photos to make your desk feel like home are fine, but avoid too many.</li>
+                        <li><strong>Create locations where you will keep all your work materials to make retrieval easy.</strong> Do this logically based on where you tend to use the items; for example, store spare copy paper near the printer. Move outside your immediate reach anything you use infrequently. Always return items once you have used them so they'll be where you expect them next time.</li>
+                        <li><strong>Frustration ensues when you're searching for a client proposal, but it's buried among random papers.</strong> Eliminate desktop chaos by using trays, magazine files, or whatever you fancy and add clear labels such as 'In', 'Out', 'For Action', 'Current Projects' or other relevant categories.</li>
+                        <li><strong>Be brutally honest about what you must keep.</strong> Studies suggest that 80% of what we file is never accessed again. Ask: do I know of a tax or legal requirement for retaining it? Why would this be important to me in future? Avoid ‘miscellaneous’ as a category – you won’t remember what’s in there.</li>
+                    </ul>
+                    <h4>Effective planning</h4>
+                    <p><strong>Plan your work; work your plan.</strong> Time spent planning saves untold hours in execution. Implementing regular planning strategies will sharpen your focus, thereby keeping you on track with your work.</p>
+                    <p><strong>Start planning today for tomorrow.</strong> Near the close of each work day, implement a 10- to 15-minute routine to wrap up loose ends and prioritise key tasks. A good plan for tomorrow allows you to clear your head and enjoy your evening.</p>
+                    <p>Once a week, ring-fence a 60- to 90-minute appointment with yourself for larger scale planning. Use the time to do research or any of the thinking that normally takes a back seat.</p>
+                </div>`,
+                questions: `
+                <span class="pane-label">Questions — Section 2</span>
+                <div class="q-group">
+                    <h4>Questions 15–20</h4>
+                    <p class="q-instr"><strong>Complete the sentences below.</strong></p>
+                    <p class="q-instr">Choose <strong>ONE WORD ONLY</strong> from the text for each answer.</p>
+                    <p class="q-line"><span class="q-num">15</span> Many job applicants do not dare to reveal in a CV what their real <input type="text" class="ans-text" data-q="15" aria-label="Question 15" autocomplete="off"> is.</p>
+                    <p class="q-line"><span class="q-num">16</span> If applicants do not include what makes them distinctive, their CVs are likely to appear <input type="text" class="ans-text" data-q="16" aria-label="Question 16" autocomplete="off"> to the reader.</p>
+                    <p class="q-line"><span class="q-num">17</span> Applicants need to find ways to define the <input type="text" class="ans-text" data-q="17" aria-label="Question 17" autocomplete="off"> that make them do well in their work.</p>
+                    <p class="q-line"><span class="q-num">18</span> It can be helpful for applicants to try to base a consideration of themselves on the <input type="text" class="ans-text" data-q="18" aria-label="Question 18" autocomplete="off"> of others.</p>
+                    <p class="q-line"><span class="q-num">19</span> Requesting the input of a dependable <input type="text" class="ans-text" data-q="19" aria-label="Question 19" autocomplete="off"> can help an applicant work out their own good points.</p>
+                    <p class="q-line"><span class="q-num">20</span> It is best to avoid the <input type="text" class="ans-text" data-q="20" aria-label="Question 20" autocomplete="off"> used by many applicants when describing themselves in a CV.</p>
+                </div>
+                <div class="q-group">
+                    <h4>Questions 21–27</h4>
+                    <p class="q-instr"><strong>Complete the notes below.</strong></p>
+                    <p class="q-instr">Choose <strong>ONE WORD ONLY</strong> from the text for each answer.</p>
+                    <div class="notes-box">
+                        <div class="notes-title">How to become more organised at work</div>
+                        <div class="notes-sub">Maintaining order in the work area involves</div>
+                        <ul>
+                            <li>keeping the minimum amount of necessary <span class="q-num">21</span> <input type="text" class="ans-text" data-q="21" aria-label="Question 21" autocomplete="off"> and paperwork</li>
+                            <li>restricting the number of personal <span class="q-num">22</span> <input type="text" class="ans-text" data-q="22" aria-label="Question 22" autocomplete="off"> on the work surface</li>
+                            <li>deciding on sensible <span class="q-num">23</span> <input type="text" class="ans-text" data-q="23" aria-label="Question 23" autocomplete="off"> for things that are needed regularly or hardly ever</li>
+                            <li>placing containers on the desk identified by <span class="q-num">24</span> <input type="text" class="ans-text" data-q="24" aria-label="Question 24" autocomplete="off"> to organise on-going paperwork</li>
+                            <li>storing documents if there is an official <span class="q-num">25</span> <input type="text" class="ans-text" data-q="25" aria-label="Question 25" autocomplete="off"> to do so</li>
+                        </ul>
+                        <div class="notes-sub">Planning ahead is important because</div>
+                        <ul>
+                            <li>in general, it will improve the employee's <span class="q-num">26</span> <input type="text" class="ans-text" data-q="26" aria-label="Question 26" autocomplete="off"> on work</li>
+                            <li>thinking about the next day's work ensures important <span class="q-num">27</span> <input type="text" class="ans-text" data-q="27" aria-label="Question 27" autocomplete="off"> are given due attention</li>
+                        </ul>
+                    </div>
+                </div>`
+            },
+
+            {
+                n: 3, total: 13,
+                passage: `
+                <span class="pane-label">Reading — Section 3</span>
+                <div class="passage-block">
+                    <h3>A significant development in mining safety</h3>
+                    <p><span class="para-letter">A</span>Coal has been used as a source of fuel for over 5,000 years, but for most of that time it was probably gathered from places where it was exposed on the surface of the ground. It is possible that the Romans undertook some mining, but coal mines across Europe largely date from the 13th century. Thereafter coal production increased steadily and it gradually replaced charcoal and wood as a source of heat and energy.</p>
+                    <p>Initially, coal mines were fairly shallow, but they quickly reached the point where artificial lighting was necessary. At first the lights used would have been no different from those used domestically – candles and simple oil lamps. But as coal mines became deeper, miners encountered a new and terrible problem – firedamp. This was a natural gas, principally consisting of methane, that exploded on contact with a naked flame. The first known major firedamp explosion, which killed 99 people, took place in Belgium in 1514 and as new technology was used to mine at increasingly deep levels, the problem got worse.</p>
+                    <p><span class="para-letter">B</span>The simplest solution was to improve the ventilation of the mine. Many mines had only one shaft leading from the surface down to the working area below. Ventilation could be improved to some extent by dividing this into a downcast (bringing in fresh air) and an upcast (returning foul air and firedamp to the surface).</p>
+                    <p>But what was really needed was a safe lamp that could not ignite firedamp. The earliest forms of safety lighting sought to produce light without using a naked flame. One early method tried to utilise the fact that skins removed from decaying fish contain the element phosphorus, which emits light in the form of phosphorescence. Unfortunately, this phosphorus is highly toxic, flammable and can self-ignite – hardly desirable properties in a safety light.</p>
+                    <p>An alternative was a device invented in about 1750, consisting of a flint which struck against a piece of iron when a handle was turned, creating a shower of sparks which lit up the surrounding area. These were believed to be too cool to ignite firedamp. This device had major drawbacks – extra manpower had to be used to operate it continuously, and it also required regular maintenance and replacement. But worst of all, it was not in fact safe, and numerous accidents were caused when the sparks ignited firedamp. Nonetheless, it was considered to be the least dangerous form of lighting at the time.</p>
+                    <p><span class="para-letter">C</span>By about 1810 the problem was becoming acute, and in some cases there was no alternative to working in the dark. Some mines were being forced to stop production, with serious economic consequences for the mine owners and local communities. The general response, however, was to keep going and reluctantly accept the inevitable deaths from ignition of firedamp as a regrettable, but not especially remarkable, consequence of coal mining.</p>
+                    <p>The miners themselves could do little – they were largely illiterate, and depended on the mine owners for a livelihood. However, the clerical, medical and legal professions were beginning to take notice. After 92 men and boys were killed in 1812 by an explosion at Felling Colliery in northern England, several professional people took action and a society was set up to raise funds for the discovery of new methods of lighting and ventilating mines. The first report of the society stated, 'It is to scientific men only that we must look up for assistance in providing a cheap and effectual remedy.'</p>
+                    <p><span class="para-letter">D</span>As the leading chemist of the day, and an expert on gases, Sir Humphrey Davy was a natural choice from whom to seek help, and he was approached by the society in 1815. The general belief nowadays is that he was the inventor of the first miners' safety lamp, in which the flame was enclosed by a mesh screen containing very small holes. Air could enter the lamp through the holes, but they were too small to allow the flame of the lamp to pass through them and ignite any firedamp present in the mine tunnels. Davy presented a paper describing the lamp in November 1815, and it was trialled in January 1816. However, a few weeks prior to Davy's presentation, an engineer called George Stephenson had independently designed and demonstrated a lamp based on the same scientific principles. After much discussion and argument, he was eventually recognised as deserving equal credit for the discovery, but the time needed for this recognition to be given meant that the miners' safety lamp had already been called the 'Davy lamp', and it is still called that today.</p>
+                    <p><span class="para-letter">E</span>But in fact, the real inventor of the safety lamp was a man called Dr William Reid Clanny, who in 1813 had been awarded a silver medal by the Royal Society of Arts, Manufacturers and Commerce for his own version of a safety lamp. Clanny's first lamp did not fulfil the needs of the ordinary working miner as it was rather heavy and cumbersome. But rather than seeking glory in his achievement, he recognised its deficiencies and continued to work to improve it, as well as sharing his knowledge with others. George Stephenson acknowledged a debt to Clanny's research, and Humphrey Davy visited him in 1815 shortly before completing the design for his own safety lamp but to this day Dr Clanny remains a forgotten hero.</p>
+                </div>`,
+                questions: `
+                <span class="pane-label">Questions — Section 3</span>
+                <div class="q-group">
+                    <h4>Questions 28–32</h4>
+                    <p class="q-instr">The text has five sections, <strong>A–E</strong>.</p>
+                    <p class="q-instr"><strong>Choose the correct heading for each section from the list of headings below.</strong></p>
+                    <div class="list-box">
+                        <div class="list-title">List of Headings</div>
+                        <ul>
+                            <li><strong>i</strong> A controversy over two versions of an invention</li>
+                            <li><strong>ii</strong> The need to mine deeper for good quality coal</li>
+                            <li><strong>iii</strong> Growing awareness of the need to improve conditions for miners</li>
+                            <li><strong>iv</strong> A new danger caused by developments in mining</li>
+                            <li><strong>v</strong> The impact of poor air quality in mines on miners' health</li>
+                            <li><strong>vi</strong> Early attempts to provide lighting without flames</li>
+                            <li><strong>vii</strong> A demand by miners for new technology</li>
+                            <li><strong>viii</strong> A person whose work never received full recognition</li>
+                        </ul>
+                    </div>
+                    <div class="q-item"><span class="q-num">28</span><span class="q-text">Section A</span><select class="ans-select" data-q="28" aria-label="Question 28"><option value="">—</option><option value="i">i</option><option value="ii">ii</option><option value="iii">iii</option><option value="iv">iv</option><option value="v">v</option><option value="vi">vi</option><option value="vii">vii</option><option value="viii">viii</option></select></div>
+                    <div class="q-item"><span class="q-num">29</span><span class="q-text">Section B</span><select class="ans-select" data-q="29" aria-label="Question 29"><option value="">—</option><option value="i">i</option><option value="ii">ii</option><option value="iii">iii</option><option value="iv">iv</option><option value="v">v</option><option value="vi">vi</option><option value="vii">vii</option><option value="viii">viii</option></select></div>
+                    <div class="q-item"><span class="q-num">30</span><span class="q-text">Section C</span><select class="ans-select" data-q="30" aria-label="Question 30"><option value="">—</option><option value="i">i</option><option value="ii">ii</option><option value="iii">iii</option><option value="iv">iv</option><option value="v">v</option><option value="vi">vi</option><option value="vii">vii</option><option value="viii">viii</option></select></div>
+                    <div class="q-item"><span class="q-num">31</span><span class="q-text">Section D</span><select class="ans-select" data-q="31" aria-label="Question 31"><option value="">—</option><option value="i">i</option><option value="ii">ii</option><option value="iii">iii</option><option value="iv">iv</option><option value="v">v</option><option value="vi">vi</option><option value="vii">vii</option><option value="viii">viii</option></select></div>
+                    <div class="q-item"><span class="q-num">32</span><span class="q-text">Section E</span><select class="ans-select" data-q="32" aria-label="Question 32"><option value="">—</option><option value="i">i</option><option value="ii">ii</option><option value="iii">iii</option><option value="iv">iv</option><option value="v">v</option><option value="vi">vi</option><option value="vii">vii</option><option value="viii">viii</option></select></div>
+                </div>
+                <div class="q-group">
+                    <h4>Questions 33–36</h4>
+                    <p class="q-instr"><strong>Complete the summary below.</strong></p>
+                    <p class="q-instr">Choose <strong>ONE WORD ONLY</strong> from the text for each answer.</p>
+                    <div class="notes-box">
+                        <div class="notes-title">The problem of providing artificial lighting in coal mines</div>
+                        <p>Coal mines in Europe only really developed from the 13th century. As they became deeper, the methods used for lighting them created a serious risk of <span class="q-num">33</span> <input type="text" class="ans-text" data-q="33" aria-label="Question 33" autocomplete="off"> due to the presence of firedamp. One solution was to improve ventilation by separating the <span class="q-num">34</span> <input type="text" class="ans-text" data-q="34" aria-label="Question 34" autocomplete="off"> into two parts.</p>
+                        <p style="margin-top:10px;">However, better lighting was also needed. One suggestion was to use a chemical found in the skins of fish, but this was found to be unsafe. Another possibility was a device which created <span class="q-num">35</span> <input type="text" class="ans-text" data-q="35" aria-label="Question 35" autocomplete="off">, as it was believed these would not ignite the gas. However, this required additional <span class="q-num">36</span> <input type="text" class="ans-text" data-q="36" aria-label="Question 36" autocomplete="off"> as well as maintenance and replacement, and it was also unsafe.</p>
+                    </div>
+                </div>
+                <div class="q-group">
+                    <h4>Questions 37–40</h4>
+                    <p class="q-instr"><strong>Choose the correct letter, A, B, C or D.</strong></p>
+                    <div class="q-item" style="display:block;"><p><span class="q-num">37</span> What does the writer say about mine owners in 1810?</p><span class="opt-group opt-stack" data-q="37"><button type="button" class="opt-btn opt-wide" data-val="A">A. Most of them disregarded safety issues.</button><button type="button" class="opt-btn opt-wide" data-val="B">B. They were criticised for conditions in the mines.</button><button type="button" class="opt-btn opt-wide" data-val="C">C. Most of them used unfair pressure to keep mines open.</button><button type="button" class="opt-btn opt-wide" data-val="D">D. They were unaware of how dangerous the mines were.</button></span></div>
+                    <div class="q-item" style="display:block;"><p><span class="q-num">38</span> According to the writer, what was the significance of the explosion at Felling Colliery in 1812?</p><span class="opt-group opt-stack" data-q="38"><button type="button" class="opt-btn opt-wide" data-val="A">A. It led to increased legal protection for miners.</button><button type="button" class="opt-btn opt-wide" data-val="B">B. It led to a change in public attitudes to mining safety.</button><button type="button" class="opt-btn opt-wide" data-val="C">C. It demonstrated the lack of concern of certain groups towards the miners.</button><button type="button" class="opt-btn opt-wide" data-val="D">D. It started a movement to give miners proper training in safety procedures.</button></span></div>
+                    <div class="q-item" style="display:block;"><p><span class="q-num">39</span> The lamp presented by Davy was safer than previous methods of lighting because its flame</p><span class="opt-group opt-stack" data-q="39"><button type="button" class="opt-btn opt-wide" data-val="A">A. could not remain alight for a long time.</button><button type="button" class="opt-btn opt-wide" data-val="B">B. did not get large enough to ignite the firedamp.</button><button type="button" class="opt-btn opt-wide" data-val="C">C. did not have any contact with the air.</button><button type="button" class="opt-btn opt-wide" data-val="D">D. could not pass beyond the mesh screen.</button></span></div>
+                    <div class="q-item" style="display:block;"><p><span class="q-num">40</span> What does the writer say about Davy and Stephenson?</p><span class="opt-group opt-stack" data-q="40"><button type="button" class="opt-btn opt-wide" data-val="A">A. Davy refused to accept Stephenson's work as it had not been fully trialled.</button><button type="button" class="opt-btn opt-wide" data-val="B">B. Davy insisted on the safety lamp being named after him rather than Stephenson.</button><button type="button" class="opt-btn opt-wide" data-val="C">C. Stephenson claimed Davy's work was based on false principles.</button><button type="button" class="opt-btn opt-wide" data-val="D">D. Stephenson produced a working example of a safety lamp before Davy.</button></span></div>
+                </div>`
+            }
+        ],
+    }
+};
+
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  STORAGE — one namespaced slot per (assignment code + student)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+let ATTEMPT_KEY = null;   // localStorage key of the active attempt
+let ACTIVE_TEST = null;   // TEST_BANK entry of the active attempt
+
+function slugify(s) { return (s || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'student'; }
+function attemptKey(code, name) { return PLATFORM_PREFIX + '::' + code + '::' + slugify(name); }
+function getTest(code) { return TEST_BANK[(code || '').trim().toUpperCase()] || null; }
+function sectionOf(q) { return q <= 14 ? 1 : (q <= 27 ? 2 : 3); }
+function sectionRange(sec) { return sec === 1 ? [1, 14] : (sec === 2 ? [15, 27] : [28, 40]); }
+
+function getDefaultState(code) {
+    const test = getTest(code || '');
+    return {
+        name: '', testCode: code || '', testTitle: test ? test.title : '',
+        phase: 'testing', startedAt: null, section: 1,
+        answers: {}, hl: {}, exitCount: 0, awayMs: 0, isAway: false, awayStart: null,
+        timeUsedSec: 0, autoSubmitted: false, submittedAt: null,
+        emailSent: false
+    };
+}
+function loadState() {
+    if (!ATTEMPT_KEY) return getDefaultState('');
+    try {
+        const raw = localStorage.getItem(ATTEMPT_KEY);
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            const def = getDefaultState(parsed.testCode || '');
+            for (const k in def) if (!(k in parsed)) parsed[k] = def[k];
+            return parsed;
+        }
+    } catch (_) { /* ignore */ }
+    return getDefaultState('');
+}
+function saveState(state) {
+    if (!ATTEMPT_KEY) return;
+    try {
+        localStorage.setItem(ATTEMPT_KEY, JSON.stringify(state));
+        touchIndex(state);
+    } catch (_) { /* storage full / unavailable — test still works in memory */ }
+}
+function readIndex() {
+    try { return JSON.parse(localStorage.getItem(INDEX_KEY) || '[]'); }
+    catch (_) { return []; }
+}
+function writeIndex(list) {
+    try { localStorage.setItem(INDEX_KEY, JSON.stringify(list.slice(0, 60))); } catch (_) {}
+}
+function touchIndex(state) {
+    const list = readIndex().filter(e => e.key !== ATTEMPT_KEY);
+    list.unshift({ key: ATTEMPT_KEY, code: state.testCode, name: state.name, phase: state.phase, updatedAt: Date.now() });
+    writeIndex(list);
+}
+function removeFromIndex(key) {
+    writeIndex(readIndex().filter(e => e.key !== key));
+}
+
+// ─── DOM refs ───
+const $ = id => document.getElementById(id);
+const phaseInput = $('phase-input'), phaseTest = $('phase-test'), phaseResults = $('phase-results');
+const allPhases = [phaseInput, phaseTest, phaseResults];
+const studentName = $('studentName'), assignCode = $('assignCode'), classPassword = $('classPassword'), codeError = $('codeError');
+const btnStart = $('btnStart'), btnSubmit = $('btnSubmit'), btnHome = $('btnHome'), btnRetake = $('btnRetake'), btnResend = $('btnResend');
+const phaseBadge = $('phaseBadge'), codeBadge = $('codeBadge'), timingSummary = $('timingSummary');
+const attemptsWrap = $('attemptsWrap'), attemptsList = $('attemptsList');
+const testTitleBar = $('testTitleBar'), testStudentLine = $('testStudentLine');
+const answeredCount = $('answeredCount'), exitCountEl = $('exitCount');
+const timerBox = $('timerBox'), timeDisplay = $('timeDisplay');
+const sectionTabs = $('sectionTabs'), passagePane = $('passagePane'), questionsPane = $('questionsPane');
+const resultHeadline = $('resultHeadline'), emailStatusLine = $('emailStatusLine'), resendWrap = $('resendWrap');
+const btnDownloadWord = $('btnDownloadWord');
+const btnPrevSection = $('btnPrevSection'), btnNextSection = $('btnNextSection'), btnPagerSubmit = $('btnPagerSubmit'), pagerLabel = $('pagerLabel');
+const btnClearHl = $('btnClearHl'), hlFloatBtn = $('hlFloatBtn');
+const resName = $('resName'), resTest = $('resTest'), resAnswered = $('resAnswered');
+const resTime = $('resTime'), resExits = $('resExits');
+
+let timerInterval = null;
+let submitting = false;
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  HELPERS
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function formatTime(seconds) {
+    if (seconds < 0) seconds = 0;
+    const m = Math.floor(seconds / 60), s = Math.floor(seconds % 60);
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+function formatTimeShort(seconds) {
+    if (seconds < 0) seconds = 0;
+    const m = Math.floor(seconds / 60), s = Math.floor(seconds % 60);
+    return m === 0 ? `${s}s` : `${m}m ${s}s`;
+}
+function getCurrentTimestamp() {
+    return new Date().toLocaleString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+function showPhase(id) {
+    allPhases.forEach(el => el.classList.remove('active'));
+    const target = document.getElementById(id);
+    if (target) target.classList.add('active');
+    const map = { 'phase-input': 'Ready', 'phase-test': 'Reading Test', 'phase-results': 'Completed' };
+    phaseBadge.textContent = map[id] || '—';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function showCodeError(msg) {
+    codeError.textContent = msg || '';
+    codeError.style.display = msg ? 'flex' : 'none';
+}
+function stopTimer() { if (timerInterval) { clearInterval(timerInterval); timerInterval = null; } }
+
+function countAnswered(state) {
+    let n = 0;
+    for (let q = 1; q <= ACTIVE_TEST.totalQuestions; q++) {
+        if (((state.answers || {})[q] || '').toString().trim() !== '') n++;
+    }
+    return n;
+}
+
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  TEACHER REPORT EMAIL (same EmailJS template as writing)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function setEmailStatus(mode) {
+    if (mode === 'sending') {
+        emailStatusLine.textContent = 'Your answers are being emailed to your teacher…';
+        resendWrap.style.display = 'none';
+    } else if (mode === 'sent') {
+        emailStatusLine.textContent = 'Your answers have been emailed to your teacher.';
+        resendWrap.style.display = 'none';
+    } else if (mode === 'failed') {
+        emailStatusLine.textContent = 'Your answers could not be emailed. Please tell your teacher, or tap Resend Report.';
+        resendWrap.style.display = '';
+    }
+}
+
+// The student's raw answers, grouped by section — NOT marked.
+function buildAnswersText(state, test) {
+    const lines = [];
+    lines.push('STUDENT ANSWERS (UNMARKED)');
+    lines.push('Student: ' + (state.name || '—'));
+    lines.push('Test: ' + state.testCode + ' — ' + state.testTitle);
+    lines.push('');
+    [1, 2, 3].forEach(sn => {
+        const [from, to] = sectionRange(sn);
+        lines.push(`Section ${sn} (Questions ${from}–${to})`);
+        for (let q = from; q <= to; q++) {
+            const stu = ((state.answers || {})[q] || '').toString().trim() || '(no answer)';
+            lines.push(`Q${q}: ${stu}`);
+        }
+        lines.push('');
+    });
+    return lines.join('\n').trim();
+}
+function buildSummaryText(state, test) {
+    const awaySec = Math.round((state.awayMs || 0) / 1000);
+    const lines = [];
+    lines.push('SESSION SUMMARY');
+    lines.push('Answered: ' + countAnswered(state) + ' / ' + test.totalQuestions);
+    lines.push('Time used: ' + formatTime(state.timeUsedSec || 0));
+    lines.push('Tab exits: ' + (state.exitCount || 0));
+    lines.push('Time away from page: ' + formatTimeShort(awaySec));
+    lines.push(state.autoSubmitted ? 'Submitted: automatically (time expired)' : 'Submitted: by the student');
+    return lines.join('\n');
+}
+function buildReportPayload(state) {
+    const test = ACTIVE_TEST || getTest(state.testCode);
+    const awaySec = Math.round((state.awayMs || 0) / 1000);
+    return {
+        student: state.name || '—',
+        test_code: state.testCode || '—',
+        test_title: state.testTitle || '—',
+        timestamp: getCurrentTimestamp(),
+        task1_original: buildAnswersText(state, test),
+        task2_original: buildSummaryText(state, test),
+        task1_edited: '(reading test)',
+        task2_edited: '(reading test)',
+        submissionType: 'Reading test',
+        to_email: EMAILJS_CONFIG.toEmail,
+        reading_time: formatTime(state.timeUsedSec || 0),
+        writing_time: '—',
+        editing_time: '—',
+        writing_exits: state.exitCount || 0,
+        editing_exits: 0,
+        total_exits: state.exitCount || 0,
+        writing_away_time: formatTimeShort(awaySec),
+        editing_away_time: '—',
+        total_away_time: formatTimeShort(awaySec),
+        writing_keystrokes: 0,
+        editing_keystrokes: 0,
+        writing_pastes: 0,
+        editing_pastes: 0,
+        writing_word_progress: '—',
+        editing_word_progress: '—'
+    };
+}
+function sendReport(state) {
+    const test = ACTIVE_TEST || getTest(state.testCode);
+    if (!test) return Promise.resolve(false);
+    const templateParams = buildReportPayload(state);
+    setEmailStatus('sending');
+    if (typeof emailjs === 'undefined') { setEmailStatus('failed'); return Promise.resolve(false); }
+    try { emailjs.init(EMAILJS_CONFIG.publicKey); } catch (_) {}
+    return emailjs.send(EMAILJS_CONFIG.serviceID, EMAILJS_CONFIG.templateID, templateParams)
+        .then(() => {
+            const s = loadState();
+            if (s.phase === 'complete') { s.emailSent = true; saveState(s); }
+            setEmailStatus('sent');
+            return true;
+        })
+        .catch(err => { console.error('Email send failed:', err); setEmailStatus('failed'); return false; });
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  TEST SCREEN
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function renderSection(n, state) {
+    const sec = ACTIVE_TEST.sections[n - 1];
+    if (!sec) return;
+    sectionTabs.querySelectorAll('.tab-btn').forEach(b =>
+        b.classList.toggle('active', parseInt(b.getAttribute('data-section'), 10) === n));
+    const saved = (state.hl || {})[n];
+    passagePane.innerHTML = saved ? saved.passage : sec.passage;
+    questionsPane.innerHTML = saved ? saved.questions : sec.questions;
+    passagePane.scrollTop = 0;
+    questionsPane.scrollTop = 0;
+    restoreInputs(state);
+    updateCounts(state);
+    updatePager(n);
+}
+// Highlights live in the panes' HTML — snapshot both panes into
+// the saved state so highlights survive page switches and resume.
+function captureHighlights(state) {
+    if (!state.hl) state.hl = {};
+    state.hl[state.section || 1] = {
+        passage: passagePane.innerHTML,
+        questions: questionsPane.innerHTML
+    };
+}
+function updatePager(n) {
+    pagerLabel.textContent = `Section ${n} of 3`;
+    btnPrevSection.style.visibility = n <= 1 ? 'hidden' : '';
+    btnNextSection.style.display = n >= 3 ? 'none' : '';
+    btnPagerSubmit.style.display = n >= 3 ? '' : 'none';
+}
+function switchSection(n) {
+    if (!ATTEMPT_KEY || !ACTIVE_TEST) return;
+    const s = loadState();
+    if (s.phase !== 'testing') return;
+    captureHighlights(s);
+    s.section = n;
+    saveState(s);
+    renderSection(n, s);
+}
+function restoreInputs(state) {
+    questionsPane.querySelectorAll('[data-q]').forEach(el => {
+        const q = el.getAttribute('data-q');
+        const val = (state.answers || {})[q] || '';
+        if (el.classList.contains('opt-group')) {
+            el.querySelectorAll('.opt-btn').forEach(b =>
+                b.classList.toggle('selected', b.getAttribute('data-val') === val));
+        } else {
+            el.value = val;
+        }
+    });
+}
+function updateCounts(state) {
+    if (!ACTIVE_TEST) return;
+    answeredCount.textContent = `${countAnswered(state)} / ${ACTIVE_TEST.totalQuestions}`;
+    [1, 2, 3].forEach(sn => {
+        const [from, to] = sectionRange(sn);
+        let n = 0;
+        for (let q = from; q <= to; q++) {
+            if (((state.answers || {})[q] || '').toString().trim() !== '') n++;
+        }
+        const el = $('tabCount' + sn);
+        if (el) el.textContent = `${n}/${to - from + 1}`;
+    });
+}
+function setAnswer(q, val) {
+    const s = loadState();
+    if (s.phase !== 'testing') return;
+    s.answers[q] = val;
+    saveState(s);
+    updateCounts(s);
+}
+function startTimer(state) {
+    stopTimer();
+    const duration = ACTIVE_TEST.durationMin * 60;
+    const tick = () => {
+        const remaining = duration - (Date.now() - state.startedAt) / 1000;
+        timeDisplay.textContent = formatTime(Math.max(0, Math.ceil(remaining)));
+        timerBox.classList.toggle('warning', remaining <= 300 && remaining > 0);
+        if (remaining <= 0) submitTest(true);
+    };
+    tick();
+    timerInterval = setInterval(tick, 500);
+}
+function enterTest(state) {
+    ACTIVE_TEST = getTest(state.testCode);
+    if (!ACTIVE_TEST) { goToHome(); return; }
+    testTitleBar.textContent = ACTIVE_TEST.title;
+    testStudentLine.textContent = `${state.name} · Code ${state.testCode}`;
+    codeBadge.textContent = state.testCode;
+    codeBadge.style.display = '';
+    exitCountEl.textContent = state.exitCount || 0;
+    showPhase('phase-test');
+    renderSection(state.section || 1, state);
+    if (ACTIVE_TEST.durationMin * 60 - (Date.now() - state.startedAt) / 1000 <= 0) {
+        submitTest(true);
+        return;
+    }
+    startTimer(state);
+}
+async function submitTest(auto) {
+    if (submitting) return;
+    const state = loadState();
+    if (!state || state.phase !== 'testing' || !ACTIVE_TEST) return;
+    submitting = true;
+    stopTimer();
+    if (state.isAway && state.awayStart) {
+        state.awayMs += Date.now() - state.awayStart;
+        state.isAway = false;
+        state.awayStart = null;
+    }
+    state.phase = 'complete';
+    state.autoSubmitted = !!auto;
+    state.submittedAt = Date.now();
+    state.timeUsedSec = Math.min(ACTIVE_TEST.durationMin * 60,
+        Math.max(0, Math.round((Date.now() - state.startedAt) / 1000)));
+    saveState(state);
+    submitting = false;
+    showCompletion(state);
+    sendReport(state);
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  COMPLETION SCREEN — no marking, no scores
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function showCompletion(state) {
+    ACTIVE_TEST = getTest(state.testCode) || ACTIVE_TEST;
+    if (!ACTIVE_TEST) { goToHome(); return; }
+    codeBadge.textContent = state.testCode;
+    codeBadge.style.display = '';
+    resultHeadline.textContent = state.autoSubmitted
+        ? 'Time is up — your test was submitted automatically. Your answers have been sent to your teacher.'
+        : 'Test completed — your answers have been sent to your teacher.';
+    resName.textContent = state.name || '—';
+    resTest.textContent = state.testTitle || '—';
+    resAnswered.textContent = `${countAnswered(state)} / ${ACTIVE_TEST.totalQuestions} answered`;
+    resTime.textContent = formatTime(state.timeUsedSec || 0);
+    resExits.textContent = state.exitCount || 0;
+    if (state.emailSent) setEmailStatus('sent');
+    else { emailStatusLine.textContent = 'Your answers have not been emailed to your teacher yet.'; resendWrap.style.display = ''; }
+    showPhase('phase-results');
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  HOME / ENTRY
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function goToHome() {
+    stopTimer();
+    ATTEMPT_KEY = null;
+    ACTIVE_TEST = null;
+    codeBadge.style.display = 'none';
+    showPhase('phase-input');
+    renderAttempts();
+}
+function startFresh(code, name) {
+    const test = getTest(code);
+    if (!test) return;
+    ATTEMPT_KEY = attemptKey(code, name);
+    const state = getDefaultState(code);
+    state.name = name;
+    state.startedAt = Date.now();
+    saveState(state);
+    enterTest(state);
+}
+function resumeAttempt(key) {
+    ATTEMPT_KEY = key;
+    const state = loadState();
+    if (!getTest(state.testCode)) { ATTEMPT_KEY = null; return; }
+    if (state.phase === 'complete') showCompletion(state);
+    else enterTest(state);
+}
+const PHASE_LABELS = { testing: 'In progress', complete: 'Completed' };
+function renderAttempts() {
+    const list = readIndex();
+    attemptsWrap.style.display = list.length ? '' : 'none';
+    attemptsList.innerHTML = '';
+    list.forEach(entry => {
+        const done = entry.phase === 'complete';
+        const row = document.createElement('div');
+        row.className = 'attempt-item';
+        const when = new Date(entry.updatedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+        row.innerHTML = `<span class="status-dot ${done ? 'status-done' : 'status-progress'}"></span>
+            <span><span class="who"></span> <span class="meta"></span></span>
+            <span class="spacer"></span>
+            <span class="meta">${when}</span>`;
+        row.querySelector('.who').textContent = entry.name || '—';
+        row.querySelector('.meta').textContent = `${entry.code} · ${PHASE_LABELS[entry.phase] || entry.phase}`;
+        const btn = document.createElement('button');
+        btn.className = 'btn btn-sm ' + (done ? 'btn-secondary' : 'btn-success');
+        btn.textContent = done ? 'Review' : 'Resume';
+        btn.addEventListener('click', () => resumeAttempt(entry.key));
+        row.appendChild(btn);
+        if (!done) {
+            const restart = document.createElement('button');
+            restart.className = 'btn-link';
+            restart.textContent = 'Restart';
+            restart.addEventListener('click', () => {
+                if (!confirm('Restart this test? The saved answers for this attempt will be cleared.')) return;
+                try { localStorage.removeItem(entry.key); } catch (_) {}
+                removeFromIndex(entry.key);
+                startFresh(entry.code, entry.name);
+            });
+            row.appendChild(restart);
+        }
+        attemptsList.appendChild(row);
+    });
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  EVENT BINDINGS
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+btnStart.addEventListener('click', () => {
+    const name = studentName.value.trim();
+    const code = assignCode.value.trim().toUpperCase();
+    if (!name) { showCodeError('Please enter your name.'); studentName.focus(); return; }
+    const test = getTest(code);
+    if (!test) { showCodeError(`Code "${assignCode.value.trim() || '—'}" was not recognized. Ask your teacher for the correct assignment code.`); assignCode.focus(); return; }
+    if (classPassword.value !== SITE_PASSWORD) { showCodeError('Incorrect class password. Ask your teacher for the password.'); classPassword.focus(); return; }
+    showCodeError('');
+    const key = attemptKey(code, name);
+    let existing = null;
+    try { existing = localStorage.getItem(key); } catch (_) {}
+    if (existing) {
+        const st = JSON.parse(existing);
+        if (st.phase === 'complete') {
+            if (!confirm('You have already completed this test. Start a new attempt? Your previous answers will be replaced.')) return;
+            try { localStorage.removeItem(key); } catch (_) {}
+            removeFromIndex(key);
+            startFresh(code, name);
+        } else {
+            resumeAttempt(key);
+        }
+    } else {
+        startFresh(code, name);
+    }
+});
+btnSubmit.addEventListener('click', () => {
+    const s = loadState();
+    if (!ATTEMPT_KEY || s.phase !== 'testing' || !ACTIVE_TEST) return;
+    const answered = countAnswered(s);
+    const msg = answered < ACTIVE_TEST.totalQuestions
+        ? `You have answered ${answered} of ${ACTIVE_TEST.totalQuestions} questions. Submit now? You cannot change your answers after submitting.`
+        : 'Submit your test? You cannot change your answers after submitting.';
+    if (confirm(msg)) submitTest(false);
+});
+btnHome.addEventListener('click', goToHome);
+btnRetake.addEventListener('click', () => {
+    if (!ATTEMPT_KEY) { goToHome(); return; }
+    if (confirm('Retake this test? Your current answers on this device will be cleared.')) {
+        const s = loadState();
+        const code = s.testCode, name = s.name;
+        try { localStorage.removeItem(ATTEMPT_KEY); } catch (_) {}
+        removeFromIndex(ATTEMPT_KEY);
+        ATTEMPT_KEY = null;
+        studentName.value = name || '';
+        assignCode.value = code || '';
+        goToHome();
+    }
+});
+btnResend.addEventListener('click', () => {
+    const s = loadState();
+    if (s.phase === 'complete') sendReport(s);
+});
+btnDownloadWord.addEventListener('click', downloadAnswersDocx);
+btnPrevSection.addEventListener('click', () => {
+    const s = loadState();
+    switchSection(Math.max(1, (s.section || 1) - 1));
+});
+btnNextSection.addEventListener('click', () => {
+    const s = loadState();
+    switchSection(Math.min(3, (s.section || 1) + 1));
+});
+btnPagerSubmit.addEventListener('click', () => btnSubmit.click());
+btnClearHl.addEventListener('click', clearHighlights);
+hlFloatBtn.addEventListener('mousedown', e => { e.preventDefault(); applyHighlight(); });
+document.addEventListener('selectionchange', () => {
+    if (phaseTest.classList.contains('active')) maybeShowHlBtn();
+});
+sectionTabs.addEventListener('click', e => {
+    const btn = e.target.closest('.tab-btn');
+    if (!btn || !ATTEMPT_KEY) return;
+    const n = parseInt(btn.getAttribute('data-section'), 10);
+    if (!n) return;
+    switchSection(n);
+});
+phaseTest.addEventListener('input', e => {
+    const el = e.target;
+    if (el.matches && (el.matches('select[data-q]') || el.matches('input.ans-text'))) {
+        setAnswer(el.getAttribute('data-q'), el.value);
+    }
+});
+phaseTest.addEventListener('change', e => {
+    const el = e.target;
+    if (el.matches && el.matches('select[data-q]')) {
+        setAnswer(el.getAttribute('data-q'), el.value);
+    }
+});
+phaseTest.addEventListener('click', e => {
+    const btn = e.target.closest ? e.target.closest('.opt-btn') : null;
+    if (!btn) return;
+    const group = btn.closest('.opt-group');
+    if (!group) return;
+    group.querySelectorAll('.opt-btn').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    setAnswer(group.getAttribute('data-q'), btn.getAttribute('data-val'));
+});
+// Anti-cheat lite: count tab exits and time away while the test runs
+document.addEventListener('visibilitychange', () => {
+    if (!ATTEMPT_KEY || !phaseTest.classList.contains('active')) return;
+    const s = loadState();
+    if (s.phase !== 'testing') return;
+    if (document.hidden) {
+        s.exitCount = (s.exitCount || 0) + 1;
+        s.isAway = true;
+        s.awayStart = Date.now();
+        exitCountEl.textContent = s.exitCount;
+    } else if (s.isAway && s.awayStart) {
+        s.awayMs = (s.awayMs || 0) + (Date.now() - s.awayStart);
+        s.isAway = false;
+        s.awayStart = null;
+    }
+    saveState(s);
+});
+assignCode.addEventListener('input', () => {
+    const test = getTest(assignCode.value.trim().toUpperCase());
+    timingSummary.textContent = test ? `${test.title} — ${test.durationMin} minutes, ${test.totalQuestions} questions.` : '';
+    if (test) showCodeError('');
+});
+studentName.addEventListener('keydown', e => { if (e.key === 'Enter') btnStart.click(); });
+assignCode.addEventListener('keydown', e => { if (e.key === 'Enter') btnStart.click(); });
+classPassword.addEventListener('keydown', e => { if (e.key === 'Enter') btnStart.click(); });
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  HIGHLIGHTING — select text in either pane and mark it.
+//  Highlights persist in the saved attempt (pane HTML snapshots).
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+let hlRange = null;
+function currentSelectionRange() {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+    const range = sel.getRangeAt(0);
+    if (!range.toString().trim()) return null;
+    let node = range.commonAncestorContainer;
+    if (node.nodeType !== 1) node = node.parentElement;
+    if (!node) return null;
+    if (!passagePane.contains(node) && !questionsPane.contains(node)) return null;
+    if (node.closest && node.closest('input, textarea, select, button')) return null;
+    // Never highlight across an answer control — it would break the input.
+    const controls = document.querySelectorAll('#passagePane input, #passagePane select, #passagePane textarea, #passagePane button, #questionsPane input, #questionsPane select, #questionsPane textarea, #questionsPane button');
+    for (const el of controls) {
+        if (range.intersectsNode && range.intersectsNode(el)) return null;
+    }
+    return range;
+}
+function hideHlBtn() { hlFloatBtn.style.display = 'none'; hlRange = null; }
+function maybeShowHlBtn() {
+    if (!phaseTest.classList.contains('active')) { hideHlBtn(); return; }
+    const range = currentSelectionRange();
+    if (!range) { hideHlBtn(); return; }
+    hlRange = range.cloneRange();
+    const rect = range.getBoundingClientRect();
+    hlFloatBtn.style.display = '';
+    hlFloatBtn.style.top = Math.max(4, rect.top - 38) + 'px';
+    hlFloatBtn.style.left = Math.max(4, Math.min(window.innerWidth - 110, rect.left + rect.width / 2 - 45)) + 'px';
+}
+function applyHighlight() {
+    if (!hlRange) return;
+    const mark = document.createElement('mark');
+    mark.className = 'hl';
+    try {
+        hlRange.surroundContents(mark);
+    } catch (e) {
+        try {
+            const frag = hlRange.extractContents();
+            mark.appendChild(frag);
+            hlRange.insertNode(mark);
+        } catch (_) { hideHlBtn(); return; }
+    }
+    try { window.getSelection().removeAllRanges(); } catch (_) {}
+    hideHlBtn();
+    const s = loadState();
+    if (s.phase === 'testing') { captureHighlights(s); saveState(s); }
+}
+function clearHighlights() {
+    [passagePane, questionsPane].forEach(pane => {
+        pane.querySelectorAll('mark.hl').forEach(m => {
+            const parent = m.parentNode;
+            while (m.firstChild) parent.insertBefore(m.firstChild, m);
+            parent.removeChild(m);
+            parent.normalize();
+        });
+    });
+    const s = loadState();
+    if (s.phase === 'testing') { captureHighlights(s); saveState(s); }
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  WORD DOWNLOAD — the student's answers in the teacher's
+//  two-column layout (passage left, questions right), with the
+//  answers filled in. Built with the docx library (CDN).
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function studentAnswer(state, q) {
+    return ((state.answers || {})[q] || '').toString().trim();
+}
+// Convert a bank HTML fragment into docx paragraphs. Answer
+// controls in the questions HTML are replaced by the student's
+// own answer (bold, underlined); unanswered shows "(no answer)".
+function htmlToDocxParagraphs(html, state) {
+    const D = window.docx;
+    const root = document.createElement('div');
+    root.innerHTML = html;
+    const out = [];
+    let cur = null;
+    function newPara(opts) { cur = { runs: [], opts: opts || {} }; }
+    function flush() {
+        if (cur && cur.runs.length) {
+            out.push(new D.Paragraph({
+                children: cur.runs,
+                heading: cur.opts.heading,
+                bullet: cur.opts.bullet ? true : undefined,
+                spacing: { after: 100 }
+            }));
+        }
+        cur = null;
+    }
+    function addRun(text, o) {
+        o = o || {};
+        if (!cur) newPara();
+        if (text) cur.runs.push(new D.TextRun({ text: text, bold: !!o.bold, italics: !!o.italics, underline: o.underline ? {} : undefined }));
+    }
+    function answerInline(q) {
+        const a = studentAnswer(state, q);
+        addRun(a ? ' ' + a : ' (no answer)', { bold: true, underline: !!a });
+    }
+    function answerLine(q) {
+        const a = studentAnswer(state, q);
+        flush();
+        newPara();
+        addRun('Answer: ', { bold: true });
+        addRun(a || '(no answer)', { bold: true, underline: !!a });
+        flush();
+    }
+    function walk(node, ctx) {
+        if (node.nodeType === 3) { addRun(node.nodeValue, ctx); return; }
+        if (node.nodeType !== 1) return;
+        const tag = node.tagName;
+        if (node.matches && (node.matches('input[data-q]') || node.matches('select[data-q]'))) {
+            answerInline(node.getAttribute('data-q'));
+            return;
+        }
+        if (node.classList && node.classList.contains('opt-group')) {
+            answerLine(node.getAttribute('data-q'));
+            return;
+        }
+        const nctx = {
+            bold: ctx.bold || tag === 'STRONG' || tag === 'B' || tag === 'H3' || tag === 'H4',
+            italics: ctx.italics || tag === 'EM' || tag === 'I'
+        };
+        if (tag === 'BR') { if (cur) cur.runs.push(new D.TextRun({ break: 1 })); return; }
+        const isBlock = ['P', 'DIV', 'LI', 'H3', 'H4', 'UL', 'OL'].indexOf(tag) !== -1;
+        if (isBlock) {
+            flush();
+            newPara({
+                heading: tag === 'H3' ? D.HeadingLevel.HEADING_2 : (tag === 'H4' ? D.HeadingLevel.HEADING_3 : undefined),
+                bullet: tag === 'LI'
+            });
+            for (const c of node.childNodes) walk(c, nctx);
+            flush();
+            return;
+        }
+        for (const c of node.childNodes) walk(c, nctx);
+    }
+    newPara();
+    for (const c of root.childNodes) walk(c, {});
+    flush();
+    return out;
+}
+function buildSectionTables(sec, state) {
+    const D = window.docx;
+    function cell(paras) {
+        return new D.TableCell({
+            children: paras.length ? paras : [new D.Paragraph('')],
+            width: { size: 50, type: D.WidthType.PERCENTAGE }
+        });
+    }
+    function makeTable(pHtml, qHtml) {
+        return new D.Table({
+            width: { size: 100, type: D.WidthType.PERCENTAGE },
+            rows: [new D.TableRow({ children: [cell(htmlToDocxParagraphs(pHtml, state)), cell(htmlToDocxParagraphs(qHtml, state))] })]
+        });
+    }
+    const pTmp = document.createElement('div');
+    pTmp.innerHTML = sec.passage;
+    const qTmp = document.createElement('div');
+    qTmp.innerHTML = sec.questions;
+    const pBlocks = pTmp.querySelectorAll('.passage-block');
+    const qGroups = qTmp.querySelectorAll('.q-group');
+    const tables = [];
+    if (pBlocks.length > 0 && pBlocks.length === qGroups.length) {
+        for (let i = 0; i < pBlocks.length; i++) {
+            tables.push(makeTable(pBlocks[i].outerHTML, qGroups[i].outerHTML));
+        }
+    } else {
+        tables.push(makeTable(sec.passage, sec.questions));
+    }
+    return tables;
+}
+async function downloadAnswersDocx() {
+    const s = loadState();
+    if (!s || s.phase !== 'complete') return;
+    if (typeof window.docx === 'undefined' || !window.docx.Document || !window.docx.Packer) {
+        alert('The Word library could not be loaded. Please check your connection and try again.');
+        return;
+    }
+    const D = window.docx;
+    const test = getTest(s.testCode) || ACTIVE_TEST;
+    if (!test) return;
+    const info = [
+        ['Student: ', s.name || '—'],
+        ['Test: ', (s.testTitle || test.title) + ' (' + (s.testCode || '') + ')'],
+        ['Submitted: ', s.submittedAt ? new Date(s.submittedAt).toLocaleString('en-US') : '—'],
+        ['Time used: ', formatTime(s.timeUsedSec || 0)],
+        ['Answered: ', countAnswered(s) + ' / ' + test.totalQuestions]
+    ];
+    const children = [];
+    children.push(new D.Paragraph({ heading: D.HeadingLevel.TITLE, children: [new D.TextRun(test.title)] }));
+    info.forEach(pair => {
+        children.push(new D.Paragraph({ children: [new D.TextRun({ text: pair[0], bold: true }), new D.TextRun(pair[1])] }));
+    });
+    [1, 2, 3].forEach(sn => {
+        children.push(new D.Paragraph({
+            heading: D.HeadingLevel.HEADING_1,
+            children: [new D.TextRun('Section ' + sn)],
+            spacing: { before: 260, after: 120 }
+        }));
+        buildSectionTables(test.sections[sn - 1], s).forEach(t => {
+            children.push(t);
+            children.push(new D.Paragraph(''));
+        });
+    });
+    const doc = new D.Document({ sections: [{ children: children }] });
+    const blob = await D.Packer.toBlob(doc);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = (s.testCode || 'reading') + '_answers_' + slugify(s.name || 'student') + '.docx';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  INIT
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+(function init() {
+    // Support ?code=C17-T1 links from the teacher
+    try {
+        const params = new URLSearchParams(window.location.search);
+        const preset = (params.get('code') || '').trim().toUpperCase();
+        if (preset && getTest(preset)) {
+            assignCode.value = preset;
+            assignCode.dispatchEvent(new Event('input'));
+        }
+    } catch (_) {}
+    // EmailJS is loaded from CDN — guard if offline
+    if (typeof emailjs === 'undefined') {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js';
+        document.head.appendChild(s);
+    }
+    renderAttempts();
+    console.log('IELTS Reading Test loaded. Tests available:', Object.keys(TEST_BANK).join(', '));
+})();
+</script>
+
+</body>
+</html>
