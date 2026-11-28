@@ -147,6 +147,11 @@
     .test-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
     .toolbar-title { font-size: 16px; font-weight: 750; color: var(--primary-deep); }
     .toolbar-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    .zoom-ctl { display: inline-flex; align-items: stretch; border: 1px solid var(--lavender-line); border-radius: 2px; overflow: hidden; background: #fff; }
+    .zoom-btn { background: #fff; border: none; width: 30px; font-size: 16px; font-weight: 700; line-height: 1; color: var(--primary-deep); cursor: pointer; font-family: inherit; padding: 5px 0; }
+    .zoom-btn:hover { background: var(--lavender); }
+    .zoom-btn:disabled { opacity: .35; cursor: default; background: #fff; }
+    .zoom-label { background: var(--lavender); border: none; border-left: 1px solid var(--lavender-line); border-right: 1px solid var(--lavender-line); padding: 5px 8px; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12.5px; font-weight: 600; color: var(--primary-deep); cursor: pointer; min-width: 50px; }
     .toolbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
     .section-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
@@ -162,39 +167,46 @@
 
     .split-view { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
     .tabs-spacer { flex: 1; }
-    mark.hl { background: #ffe066; color: inherit; padding: 0 1px; border-radius: 1px; }
-    #hlFloatBtn { position: fixed; z-index: 1000; background: var(--primary-deep); color: #fff; border: none; border-radius: 2px; padding: 6px 14px; font-family: 'Montserrat', sans-serif; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); }
+    mark.hl { background: rgba(255, 235, 130, .65); color: inherit; padding: 0 1px; border-radius: 1px; }
+    mark.hl-yellow { background: rgba(255, 235, 130, .65); }
+    mark.hl-green { background: rgba(165, 230, 160, .6); }
+    mark.hl-pink { background: rgba(255, 180, 210, .6); }
+    mark.hl-blue { background: rgba(160, 210, 255, .6); }
+    #hlPalette { position: fixed; z-index: 1000; background: #fff; border: 1px solid var(--primary-deep); border-radius: 2px; padding: 6px; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); }
+    #hlPalette .hl-palette-label { font-family: 'Montserrat', sans-serif; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--primary-deep); margin-right: 2px; }
+    .hl-swatch { width: 22px; height: 22px; border: 1px solid rgba(0, 0, 0, 0.35); border-radius: 2px; padding: 0; cursor: pointer; flex: none; }
+    .hl-swatch:hover { outline: 2px solid var(--primary-deep); outline-offset: 1px; }
     .pager-bar { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 10px 12px; background: var(--lavender); border: 1px solid var(--lavender-line); border-radius: 2px; }
     .pager-label { font-family: 'Montserrat', sans-serif; font-weight: 700; font-size: 13px; color: var(--primary-deep); text-transform: uppercase; letter-spacing: 0.8px; }
     .pane {
         border: 1px solid var(--lavender-line); border-radius: 3px; background: #fff;
-        padding: 18px 20px; font-family: Arial, Helvetica, sans-serif; font-size: 16px; line-height: 1.65; color: var(--ink);
+        padding: 18px 20px; font-family: Arial, Helvetica, sans-serif; font-size: calc(16px * var(--pane-zoom, 1)); line-height: 1.65; color: var(--ink);
     }
     @media (min-width: 901px) { .pane { max-height: calc(100vh - 235px); overflow-y: auto; } }
     @media (max-width: 900px) { .split-view { grid-template-columns: 1fr; } }
-    .pane-label { display: inline-block; background: var(--primary); color: #fff; font-family: 'Montserrat', sans-serif; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.2px; padding: 3px 9px; border-radius: 2px; margin-bottom: 12px; }
+    .pane-label { display: inline-block; background: var(--primary); color: #fff; font-family: 'Montserrat', sans-serif; font-size: calc(11px * var(--pane-zoom, 1)); font-weight: 700; text-transform: uppercase; letter-spacing: 1.2px; padding: 3px 9px; border-radius: 2px; margin-bottom: 12px; }
 
     .passage-block { margin-bottom: 26px; }
     .passage-block:last-child { margin-bottom: 4px; }
-    .passage-block h3 { font-size: 17px; font-weight: 700; color: var(--primary-deep); margin-bottom: 8px; }
-    .passage-block h4 { font-size: 16px; font-weight: 700; color: var(--ink); margin: 14px 0 4px; }
+    .passage-block h3 { font-size: calc(17px * var(--pane-zoom, 1)); font-weight: 700; color: var(--primary-deep); margin-bottom: 8px; }
+    .passage-block h4 { font-size: calc(16px * var(--pane-zoom, 1)); font-weight: 700; color: var(--ink); margin: 14px 0 4px; }
     .passage-block p { margin-bottom: 10px; }
     .passage-block ul { margin: 4px 0 10px 20px; }
     .passage-block li { margin-bottom: 3px; }
-    .para-letter { display: inline-block; background: var(--primary-deep); color: #fff; font-family: 'Montserrat', sans-serif; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 2px; margin-right: 8px; vertical-align: 2px; }
+    .para-letter { display: inline-block; background: var(--primary-deep); color: #fff; font-family: 'Montserrat', sans-serif; font-size: calc(12px * var(--pane-zoom, 1)); font-weight: 700; padding: 1px 8px; border-radius: 2px; margin-right: 8px; vertical-align: 2px; }
 
     .q-group { margin-bottom: 30px; }
     .q-group:last-child { margin-bottom: 4px; }
-    .q-group h4 { font-family: 'Montserrat', sans-serif; font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: var(--primary-deep); margin-bottom: 6px; }
+    .q-group h4 { font-family: 'Montserrat', sans-serif; font-size: calc(14px * var(--pane-zoom, 1)); font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: var(--primary-deep); margin-bottom: 6px; }
     .q-group .q-instr { margin-bottom: 8px; }
     .q-group .q-instr strong { color: var(--primary-deep); }
     .q-item { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px dashed #e7e2f5; }
     .q-item:last-child { border-bottom: none; }
-    .q-num { font-family: 'Montserrat', sans-serif; font-weight: 800; color: var(--primary-dark); min-width: 26px; font-size: 15px; }
+    .q-num { font-family: 'Montserrat', sans-serif; font-weight: 800; color: var(--primary-dark); min-width: 26px; font-size: calc(15px * var(--pane-zoom, 1)); }
     .q-text { flex: 1 1 260px; }
     .q-line { padding: 7px 0; border-bottom: 1px dashed #e7e2f5; }
     .q-line:last-child { border-bottom: none; }
-    .list-box { background: #faf8ff; border: 1px solid var(--lavender-line); border-radius: 3px; padding: 12px 16px; margin: 10px 0 6px; font-size: 15px; }
+    .list-box { background: #faf8ff; border: 1px solid var(--lavender-line); border-radius: 3px; padding: 12px 16px; margin: 10px 0 6px; font-size: calc(15px * var(--pane-zoom, 1)); }
     .list-box .list-title { font-weight: 700; color: var(--primary-deep); margin-bottom: 6px; }
     .list-box ul { list-style: none; margin: 0; }
     .list-box li { margin-bottom: 2px; }
@@ -206,25 +218,25 @@
 
     .ans-select {
         padding: 7px 10px; border: 1.5px solid var(--input-line); border-radius: 2px; background: #fff;
-        font-family: Arial, Helvetica, sans-serif; font-size: 15px; color: var(--ink); min-width: 86px;
+        font-family: Arial, Helvetica, sans-serif; font-size: calc(15px * var(--pane-zoom, 1)); color: var(--ink); min-width: 86px;
     }
     .ans-select:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 0 3px rgba(130, 115, 218, 0.16); }
     .ans-text {
         border: none; border-bottom: 2px solid #b9b2d9; background: #fbf9ff; border-radius: 2px 2px 0 0;
-        padding: 2px 8px; width: 200px; max-width: 70vw; font-family: Arial, Helvetica, sans-serif; font-size: 15.5px; color: var(--ink);
+        padding: 2px 8px; width: 200px; max-width: 70vw; font-family: Arial, Helvetica, sans-serif; font-size: calc(15.5px * var(--pane-zoom, 1)); color: var(--ink);
     }
     .ans-text:focus { border-bottom-color: var(--primary); outline: none; background: #f5f2ff; }
 
     .opt-group { display: inline-flex; gap: 6px; flex-wrap: wrap; }
     .opt-btn {
         background: #fff; color: #272727; border: 1.5px solid #3f3f3f; border-radius: 2px;
-        padding: 7px 14px; font-family: 'Montserrat', sans-serif; font-size: 12.5px; font-weight: 700;
+        padding: 7px 14px; font-family: 'Montserrat', sans-serif; font-size: calc(12.5px * var(--pane-zoom, 1)); font-weight: 700;
         text-transform: uppercase; letter-spacing: 0.6px; cursor: pointer;
     }
     .opt-btn:hover { border-color: var(--primary); color: var(--primary-dark); }
     .opt-btn.selected { background: var(--primary); border-color: var(--primary-dark); color: #fff; }
     .opt-stack { display: flex; flex-direction: column; align-items: stretch; width: 100%; margin-top: 6px; }
-    .opt-wide { text-align: left; text-transform: none; font-family: Arial, Helvetica, sans-serif; font-weight: 400; font-size: 15px; letter-spacing: 0; padding: 9px 12px; }
+    .opt-wide { text-align: left; text-transform: none; font-family: Arial, Helvetica, sans-serif; font-weight: 400; font-size: calc(15px * var(--pane-zoom, 1)); letter-spacing: 0; padding: 9px 12px; }
 
     /* ─── Results ─── */
 
@@ -284,6 +296,11 @@
                 <span class="stats-badge">Answered: <span class="num-dark" id="answeredCount">0 / 40</span></span>
                 <span class="stats-badge">Page exits: <span class="num" id="exitCount">0</span></span>
                 <div class="timer-box" id="timerBox"><span class="label">Time Left</span><span id="timeDisplay">60:00</span></div>
+                <span class="zoom-ctl" role="group" aria-label="Text size">
+                    <button type="button" class="zoom-btn" id="btnZoomOut" aria-label="Zoom out">−</button>
+                    <button type="button" class="zoom-label" id="zoomLabel" title="Reset text size to 100%">100%</button>
+                    <button type="button" class="zoom-btn" id="btnZoomIn" aria-label="Zoom in">+</button>
+                </span>
                 <button class="btn btn-success" id="btnSubmit">Submit Test</button>
             </div>
         </div>
@@ -294,7 +311,7 @@
             <span class="tabs-spacer"></span>
             <button type="button" class="btn btn-sm btn-secondary" id="btnClearHl">Clear Highlights</button>
         </div>
-        <div class="split-view">
+        <div class="split-view" id="splitView">
             <div class="pane" id="passagePane"></div>
             <div class="pane" id="questionsPane"></div>
         </div>
@@ -331,7 +348,13 @@
         </div>
     </div>
 
-    <button id="hlFloatBtn" type="button" style="display:none;">Highlight</button>
+    <div id="hlPalette" style="display:none;" role="group" aria-label="Highlight colour">
+        <span class="hl-palette-label">Highlight</span>
+        <button type="button" class="hl-swatch" data-hl="hl-yellow" style="background:rgba(255,235,130,.9);" title="Yellow" aria-label="Highlight in yellow"></button>
+        <button type="button" class="hl-swatch" data-hl="hl-green" style="background:rgba(165,230,160,.9);" title="Green" aria-label="Highlight in green"></button>
+        <button type="button" class="hl-swatch" data-hl="hl-pink" style="background:rgba(255,180,210,.9);" title="Pink" aria-label="Highlight in pink"></button>
+        <button type="button" class="hl-swatch" data-hl="hl-blue" style="background:rgba(160,210,255,.9);" title="Blue" aria-label="Highlight in blue"></button>
+    </div>
 
     <div id="creditFooter">IELTS Reading Test Platform — classroom use only</div>
 </div>
@@ -343,7 +366,7 @@
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 //  CONFIGURATION
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-const SITE_PASSWORD = 'neeclasswriting-2026';
+const SITE_PASSWORD = 'neeclassreading-2026';
 
 const EMAILJS_CONFIG = {
     publicKey: 'FvCkbK4iKPbv3lKyO',
@@ -593,7 +616,7 @@ function getDefaultState(code) {
     return {
         name: '', testCode: code || '', testTitle: test ? test.title : '',
         phase: 'testing', startedAt: null, section: 1,
-        answers: {}, hl: {}, exitCount: 0, awayMs: 0, isAway: false, awayStart: null,
+        answers: {}, hl: {}, zoom: 100, exitCount: 0, awayMs: 0, isAway: false, awayStart: null,
         timeUsedSec: 0, autoSubmitted: false, submittedAt: null,
         emailSent: false
     };
@@ -649,7 +672,8 @@ const sectionTabs = $('sectionTabs'), passagePane = $('passagePane'), questionsP
 const resultHeadline = $('resultHeadline'), emailStatusLine = $('emailStatusLine'), resendWrap = $('resendWrap');
 const btnDownloadWord = $('btnDownloadWord');
 const btnPrevSection = $('btnPrevSection'), btnNextSection = $('btnNextSection'), btnPagerSubmit = $('btnPagerSubmit'), pagerLabel = $('pagerLabel');
-const btnClearHl = $('btnClearHl'), hlFloatBtn = $('hlFloatBtn');
+const btnClearHl = $('btnClearHl'), hlPalette = $('hlPalette');
+const splitView = $('splitView'), btnZoomIn = $('btnZoomIn'), btnZoomOut = $('btnZoomOut'), zoomLabel = $('zoomLabel');
 const resName = $('resName'), resTest = $('resTest'), resAnswered = $('resAnswered');
 const resTime = $('resTime'), resExits = $('resExits');
 
@@ -881,6 +905,7 @@ function enterTest(state) {
     codeBadge.textContent = state.testCode;
     codeBadge.style.display = '';
     exitCountEl.textContent = state.exitCount || 0;
+    applyZoom(state);
     showPhase('phase-test');
     renderSection(state.section || 1, state);
     if (ACTIVE_TEST.durationMin * 60 - (Date.now() - state.startedAt) / 1000 <= 0) {
@@ -1063,7 +1088,11 @@ btnNextSection.addEventListener('click', () => {
 });
 btnPagerSubmit.addEventListener('click', () => btnSubmit.click());
 btnClearHl.addEventListener('click', clearHighlights);
-hlFloatBtn.addEventListener('mousedown', e => { e.preventDefault(); applyHighlight(); });
+hlPalette.addEventListener('mousedown', e => {
+    const sw = e.target.closest ? e.target.closest('.hl-swatch') : null;
+    e.preventDefault();
+    if (sw) applyHighlight(sw.getAttribute('data-hl'));
+});
 document.addEventListener('selectionchange', () => {
     if (phaseTest.classList.contains('active')) maybeShowHlBtn();
 });
@@ -1122,6 +1151,34 @@ assignCode.addEventListener('keydown', e => { if (e.key === 'Enter') btnStart.cl
 classPassword.addEventListener('keydown', e => { if (e.key === 'Enter') btnStart.click(); });
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  ZOOM — text size for both panes together, 80%–160% in
+//  10% steps. Scales a CSS variable the pane font sizes are
+//  built on; the chosen level is saved with the attempt.
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+const ZOOM_MIN = 80, ZOOM_MAX = 160, ZOOM_STEP = 10;
+function clampZoom(z) {
+    z = parseInt(z, 10);
+    if (isNaN(z)) z = 100;
+    return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
+}
+function applyZoom(state) {
+    const z = clampZoom(state && state.zoom);
+    splitView.style.setProperty('--pane-zoom', String(z / 100));
+    zoomLabel.textContent = z + '%';
+    btnZoomOut.disabled = z <= ZOOM_MIN;
+    btnZoomIn.disabled = z >= ZOOM_MAX;
+}
+function setZoom(z) {
+    const s = loadState();
+    s.zoom = clampZoom(z);
+    if (s.phase === 'testing') saveState(s);
+    applyZoom(s);
+}
+btnZoomIn.addEventListener('click', () => { const s = loadState(); setZoom((s.zoom || 100) + ZOOM_STEP); });
+btnZoomOut.addEventListener('click', () => { const s = loadState(); setZoom((s.zoom || 100) - ZOOM_STEP); });
+zoomLabel.addEventListener('click', () => setZoom(100));
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 //  HIGHLIGHTING — select text in either pane and mark it.
 //  Highlights persist in the saved attempt (pane HTML snapshots).
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -1143,21 +1200,35 @@ function currentSelectionRange() {
     }
     return range;
 }
-function hideHlBtn() { hlFloatBtn.style.display = 'none'; hlRange = null; }
+function hideHlBtn() { hlPalette.style.display = 'none'; hlRange = null; }
 function maybeShowHlBtn() {
     if (!phaseTest.classList.contains('active')) { hideHlBtn(); return; }
     const range = currentSelectionRange();
     if (!range) { hideHlBtn(); return; }
     hlRange = range.cloneRange();
     const rect = range.getBoundingClientRect();
-    hlFloatBtn.style.display = '';
-    hlFloatBtn.style.top = Math.max(4, rect.top - 38) + 'px';
-    hlFloatBtn.style.left = Math.max(4, Math.min(window.innerWidth - 110, rect.left + rect.width / 2 - 45)) + 'px';
+    hlPalette.style.display = '';
+    hlPalette.style.top = Math.max(4, rect.top - 46) + 'px';
+    hlPalette.style.left = Math.max(4, Math.min(window.innerWidth - 204, rect.left + rect.width / 2 - 98)) + 'px';
 }
-function applyHighlight() {
+function applyHighlight(colourClass) {
     if (!hlRange) return;
+    const cls = 'hl ' + (colourClass || 'hl-yellow');
+    // If the selection sits entirely inside one existing highlight,
+    // re-colour that mark instead of nesting a new one inside it.
+    const sc = hlRange.startContainer;
+    const startEl = sc.nodeType === 1 ? sc : sc.parentElement;
+    const startMark = startEl && startEl.closest ? startEl.closest('mark.hl') : null;
+    if (startMark && startMark.contains(hlRange.endContainer)) {
+        startMark.className = cls;
+        try { window.getSelection().removeAllRanges(); } catch (_) {}
+        hideHlBtn();
+        const s0 = loadState();
+        if (s0.phase === 'testing') { captureHighlights(s0); saveState(s0); }
+        return;
+    }
     const mark = document.createElement('mark');
-    mark.className = 'hl';
+    mark.className = cls;
     try {
         hlRange.surroundContents(mark);
     } catch (e) {
@@ -1167,6 +1238,13 @@ function applyHighlight() {
             hlRange.insertNode(mark);
         } catch (_) { hideHlBtn(); return; }
     }
+    // Flatten any older highlights now inside the new one, so
+    // re-highlighting a passage re-colours it instead of nesting marks.
+    mark.querySelectorAll('mark.hl').forEach(m => {
+        const parent = m.parentNode;
+        while (m.firstChild) parent.insertBefore(m.firstChild, m);
+        parent.removeChild(m);
+    });
     try { window.getSelection().removeAllRanges(); } catch (_) {}
     hideHlBtn();
     const s = loadState();
