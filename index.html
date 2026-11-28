@@ -154,19 +154,19 @@
     .zoom-label { background: var(--lavender); border: none; border-left: 1px solid var(--lavender-line); border-right: 1px solid var(--lavender-line); padding: 5px 8px; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12.5px; font-weight: 600; color: var(--primary-deep); cursor: pointer; min-width: 50px; }
     .toolbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
-    .section-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
-    .tab-btn {
-        background: #fff; color: #272727; border: 1.5px solid #272727; border-radius: 2px;
-        padding: 10px 18px; font-family: inherit; font-size: 13px; font-weight: 700;
-        text-transform: uppercase; letter-spacing: 0.8px; cursor: pointer;
-        display: inline-flex; align-items: center; gap: 8px;
+    .qnav-strip { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+    .qnav-cell {
+        width: 32px; height: 32px; padding: 0; background: #fff; color: #272727;
+        border: 1px solid #272727; border-radius: 2px; font-family: 'IBM Plex Mono', ui-monospace, monospace;
+        font-size: 12.5px; font-weight: 600; cursor: pointer; line-height: 1;
     }
-    .tab-btn:hover { background: var(--lavender); }
-    .tab-btn.active { background: var(--primary-deep); color: #fff; }
-    .tab-btn .tab-count { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; font-weight: 600; opacity: .75; letter-spacing: 0; }
+    .qnav-cell:hover { background: var(--lavender); }
+    .qnav-cell.current { font-weight: 800; text-decoration: underline; text-underline-offset: 2px; }
+    .qnav-cell.answered { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .qnav-cell.answered:hover { background: var(--primary-hover); }
 
     .split-view { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
-    .tabs-spacer { flex: 1; }
+    .flex-spacer { flex: 1; }
     mark.hl { background: rgba(255, 235, 130, .65); color: inherit; padding: 0 1px; border-radius: 1px; }
     mark.hl-yellow { background: rgba(255, 235, 130, .65); }
     mark.hl-green { background: rgba(165, 230, 160, .6); }
@@ -177,7 +177,6 @@
     .hl-swatch { width: 22px; height: 22px; border: 1px solid rgba(0, 0, 0, 0.35); border-radius: 2px; padding: 0; cursor: pointer; flex: none; }
     .hl-swatch:hover { outline: 2px solid var(--primary-deep); outline-offset: 1px; }
     .pager-bar { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 10px 12px; background: var(--lavender); border: 1px solid var(--lavender-line); border-radius: 2px; }
-    .pager-label { font-family: 'Montserrat', sans-serif; font-weight: 700; font-size: 13px; color: var(--primary-deep); text-transform: uppercase; letter-spacing: 0.8px; }
     .pane {
         border: 1px solid var(--lavender-line); border-radius: 3px; background: #fff;
         padding: 18px 20px; font-family: Arial, Helvetica, sans-serif; font-size: calc(16px * var(--pane-zoom, 1)); line-height: 1.65; color: var(--ink);
@@ -245,7 +244,6 @@
     @media (max-width: 480px) {
         .timer-box { font-size: 19px; padding: 7px 12px; }
         .btn { padding: 11px 20px; }
-        .tab-btn { flex: 1 1 auto; justify-content: center; }
     }
 </style>
 </head>
@@ -304,24 +302,18 @@
                 <button class="btn btn-success" id="btnSubmit">Submit Test</button>
             </div>
         </div>
-        <div class="section-tabs" id="sectionTabs">
-            <button type="button" class="tab-btn active" data-section="1">Section 1 <span class="tab-count" id="tabCount1">0/14</span></button>
-            <button type="button" class="tab-btn" data-section="2">Section 2 <span class="tab-count" id="tabCount2">0/13</span></button>
-            <button type="button" class="tab-btn" data-section="3">Section 3 <span class="tab-count" id="tabCount3">0/13</span></button>
-            <span class="tabs-spacer"></span>
-            <button type="button" class="btn btn-sm btn-secondary" id="btnClearHl">Clear Highlights</button>
-        </div>
         <div class="split-view" id="splitView">
             <div class="pane" id="passagePane"></div>
             <div class="pane" id="questionsPane"></div>
         </div>
         <div class="pager-bar">
             <button type="button" class="btn btn-secondary" id="btnPrevSection">← Previous</button>
-            <span class="pager-label" id="pagerLabel">Section 1 of 3</span>
-            <span class="tabs-spacer"></span>
+            <span class="flex-spacer"></span>
+            <button type="button" class="btn btn-sm btn-secondary" id="btnClearHl">Clear Highlights</button>
             <button type="button" class="btn" id="btnNextSection">Next →</button>
             <button type="button" class="btn btn-success" id="btnPagerSubmit" style="display:none;">Submit Test</button>
         </div>
+        <div class="qnav-strip" id="qnavStrip" aria-label="Question navigator"></div>
         <p class="text-sm text-muted mt-12">Your answers save automatically on this device. Stay on this page during the test — leaving the page is recorded.</p>
     </div>
 
@@ -668,11 +660,12 @@ const attemptsWrap = $('attemptsWrap'), attemptsList = $('attemptsList');
 const testTitleBar = $('testTitleBar'), testStudentLine = $('testStudentLine');
 const answeredCount = $('answeredCount'), exitCountEl = $('exitCount');
 const timerBox = $('timerBox'), timeDisplay = $('timeDisplay');
-const sectionTabs = $('sectionTabs'), passagePane = $('passagePane'), questionsPane = $('questionsPane');
+const passagePane = $('passagePane'), questionsPane = $('questionsPane');
 const resultHeadline = $('resultHeadline'), emailStatusLine = $('emailStatusLine'), resendWrap = $('resendWrap');
 const btnDownloadWord = $('btnDownloadWord');
-const btnPrevSection = $('btnPrevSection'), btnNextSection = $('btnNextSection'), btnPagerSubmit = $('btnPagerSubmit'), pagerLabel = $('pagerLabel');
+const btnPrevSection = $('btnPrevSection'), btnNextSection = $('btnNextSection'), btnPagerSubmit = $('btnPagerSubmit');
 const btnClearHl = $('btnClearHl'), hlPalette = $('hlPalette');
+const qnavStrip = $('qnavStrip');
 const splitView = $('splitView'), btnZoomIn = $('btnZoomIn'), btnZoomOut = $('btnZoomOut'), zoomLabel = $('zoomLabel');
 const resName = $('resName'), resTest = $('resTest'), resAnswered = $('resAnswered');
 const resTime = $('resTime'), resExits = $('resExits');
@@ -818,8 +811,6 @@ function sendReport(state) {
 function renderSection(n, state) {
     const sec = ACTIVE_TEST.sections[n - 1];
     if (!sec) return;
-    sectionTabs.querySelectorAll('.tab-btn').forEach(b =>
-        b.classList.toggle('active', parseInt(b.getAttribute('data-section'), 10) === n));
     const saved = (state.hl || {})[n];
     passagePane.innerHTML = saved ? saved.passage : sec.passage;
     questionsPane.innerHTML = saved ? saved.questions : sec.questions;
@@ -839,7 +830,6 @@ function captureHighlights(state) {
     };
 }
 function updatePager(n) {
-    pagerLabel.textContent = `Section ${n} of 3`;
     btnPrevSection.style.visibility = n <= 1 ? 'hidden' : '';
     btnNextSection.style.display = n >= 3 ? 'none' : '';
     btnPagerSubmit.style.display = n >= 3 ? '' : 'none';
@@ -868,15 +858,32 @@ function restoreInputs(state) {
 function updateCounts(state) {
     if (!ACTIVE_TEST) return;
     answeredCount.textContent = `${countAnswered(state)} / ${ACTIVE_TEST.totalQuestions}`;
+    renderQNav(state);
+}
+// Bottom question-number strip: a cell is filled once its question
+// has an answer; clicking a cell jumps to that question.
+function renderQNav(state) {
+    if (!ACTIVE_TEST || !qnavStrip) return;
+    const [curFrom, curTo] = sectionRange(state.section || 1);
+    let html = '';
+    for (let q = 1; q <= ACTIVE_TEST.totalQuestions; q++) {
+        const answered = (((state.answers || {})[q] || '').toString().trim() !== '');
+        const cls = 'qnav-cell' + (answered ? ' answered' : '') + (q >= curFrom && q <= curTo ? ' current' : '');
+        html += `<button type="button" class="${cls}" data-goto-q="${q}" aria-label="Go to question ${q}">${q}</button>`;
+    }
+    qnavStrip.innerHTML = html;
+}
+function gotoQuestion(q) {
+    const s = loadState();
+    if (!s || s.phase !== 'testing' || !ACTIVE_TEST) return;
+    let target = 1;
     [1, 2, 3].forEach(sn => {
         const [from, to] = sectionRange(sn);
-        let n = 0;
-        for (let q = from; q <= to; q++) {
-            if (((state.answers || {})[q] || '').toString().trim() !== '') n++;
-        }
-        const el = $('tabCount' + sn);
-        if (el) el.textContent = `${n}/${to - from + 1}`;
+        if (q >= from && q <= to) target = sn;
     });
+    if (target !== (s.section || 1)) switchSection(target);
+    const el = questionsPane.querySelector(`[data-q="${q}"]`);
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' });
 }
 function setAnswer(q, val) {
     const s = loadState();
@@ -1096,12 +1103,11 @@ hlPalette.addEventListener('mousedown', e => {
 document.addEventListener('selectionchange', () => {
     if (phaseTest.classList.contains('active')) maybeShowHlBtn();
 });
-sectionTabs.addEventListener('click', e => {
-    const btn = e.target.closest('.tab-btn');
-    if (!btn || !ATTEMPT_KEY) return;
-    const n = parseInt(btn.getAttribute('data-section'), 10);
-    if (!n) return;
-    switchSection(n);
+qnavStrip.addEventListener('click', e => {
+    const cell = e.target.closest ? e.target.closest('[data-goto-q]') : null;
+    if (!cell || !ATTEMPT_KEY) return;
+    const q = parseInt(cell.getAttribute('data-goto-q'), 10);
+    if (q) gotoQuestion(q);
 });
 phaseTest.addEventListener('input', e => {
     const el = e.target;
